@@ -54,15 +54,6 @@ a{color:var(--accent);text-decoration:none}
 .icon-btn svg{width:20px;height:20px}
 .icon-btn.sm{width:34px;height:34px;border-radius:11px;font-size:15px}
 
-/* vehicle switch */
-.veh-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:6px;margin-bottom:14px}
-.veh{padding:11px 8px;border-radius:13px;display:flex;flex-direction:column;gap:2px;align-items:center;color:var(--muted);transition:background .15s,color .15s}
-.veh.on{background:var(--surface-3);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-2)}
-.veh-name{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-2)}
-.veh.on .veh-name{color:var(--accent)}
-.veh-plate{font-size:16px;font-weight:800;letter-spacing:.02em;display:flex;align-items:center;gap:6px}
-.veh .live-dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 0 3px rgba(58,209,163,.16);display:inline-block}
-
 /* month nav */
 .month-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 12px}
 .month-mid{text-align:center}
@@ -442,8 +433,7 @@ function defaultState(){
       seeded: true
     },
     vehicles: {
-      'car1': { plate:'', model:'', odo:0, dept:'', driver:'' },
-      'car2': { plate:'', model:'', odo:0, dept:'', driver:'' }
+      'car1': { plate:'', model:'', odo:0, dept:'', driver:'' }
     },
     trips: [],
     active: null,
@@ -451,12 +441,14 @@ function defaultState(){
   };
 }
 
-const CAR_KEYS = ['car1', 'car2'];
+/* 차량 한 대 전용 — 차량은 항상 car1 하나뿐이다 */
+const CAR_KEYS = ['car1'];
+const MAIN = 'car1';
 
-/* 표시용 이름: 차량번호 → 차종 → '차량 1/2' */
+/* 표시용 이름: 차량번호 → 차종 → '내 차량' */
 function carLabel(k){
   const v = (S && S.vehicles && S.vehicles[k]) || {};
-  return String(v.plate || '').trim() || String(v.model || '').trim() || (k === 'car2' ? '차량 2' : '차량 1');
+  return String(v.plate || '').trim() || String(v.model || '').trim() || '내 차량';
 }
 function carTitle(k){
   const v = (S && S.vehicles && S.vehicles[k]) || {};
@@ -464,38 +456,61 @@ function carTitle(k){
   return parts.length ? parts.join(' · ') : carLabel(k);
 }
 
-/* 이전 백업(차량 키가 임의의 값일 때)을 car1/car2 로 옮긴다 */
-function migrateLegacy(data){
-  if (!data || !data.vehicles || typeof data.vehicles !== 'object') return data;
-  const keys = Object.keys(data.vehicles);
-  const map = {};
-  keys.forEach((k, i) => {
-    if (CAR_KEYS.indexOf(k) !== -1) return;
-    const free = CAR_KEYS.find(c => !data.vehicles[c] && !Object.values(map).includes(c));
-    if (free) map[k] = free;
-  });
-  if (!Object.keys(map).length) return data;
-  const remap = k => map[k] || k;
-  const nv = {};
-  keys.forEach(k => { nv[remap(k)] = data.vehicles[k]; });
-  data.vehicles = nv;
-  if (Array.isArray(data.trips)) data.trips.forEach(t => { if (t && t.car) t.car = remap(t.car); });
-  if (data.ui) data.ui.car = remap(data.ui.car);
-  if (data.active) data.active.car = remap(data.active.car);
-  const uiCar = data.ui && data.ui.car;
-  if (uiCar && !nv[uiCar] && nv[CAR_KEYS[0]]) data.ui.car = CAR_KEYS[0];
+/* ---------- 한 대 전용 변환 ----------
+   예전 2대 버전의 저장값·백업도 차량 한 대(car1) 구조로 맞춘다. */
+function vehicleEntries(data){
+  const vs = (data && data.vehicles && typeof data.vehicles === 'object') ? data.vehicles : {};
+  return Object.keys(vs).filter(k => vs[k] && typeof vs[k] === 'object');
+}
+function toSingle(data, key){
+  const keys = vehicleEntries(data);
+  const pick = keys.indexOf(key) !== -1 ? key : (keys.indexOf(MAIN) !== -1 ? MAIN : keys[0]);
+  const v = Object.assign({ plate:'', model:'', odo:0, dept:'', driver:'' }, (pick && data.vehicles[pick]) || {});
+  data.vehicles = { [MAIN]: v };
+  if (Array.isArray(data.trips)) {
+    const from = pick || MAIN;
+    data.trips = data.trips
+      .filter(t => t && (t.car === from || (!t.car && keys.length <= 1)))
+      .map(t => { t.car = MAIN; return t; });
+  }
+  data.ui = Object.assign({}, data.ui || {}, { car: MAIN });
+  if (data.active) data.active = Object.assign(data.active, { car: MAIN });
   return data;
+}
+/* 2대 구조로 저장돼 있던 값을 한 대로 줄인다. 원본은 지우지 않고 따로 보관한다. */
+function collapseStored(s){
+  const keys = vehicleEntries(s);
+  if (keys.length <= 1) return toSingle(s, keys[0]);
+  const last = s.ui && s.ui.car;
+  const keep = keys.indexOf(last) !== -1 ? last : keys[0];
+  try {
+    if (!localStorage.getItem(KEY + '.2cars')) localStorage.setItem(KEY + '.2cars', JSON.stringify(s));
+  } catch (e) {}
+  return toSingle(s, keep);
+}
+
+/* 첫 실행 상태. 오프라인 파일은 SEED_DATA가 들어 있어 처음 열 때 기록이 채워진다. */
+function initialState(){
+  const d = defaultState();
+  if (typeof SEED_DATA === 'undefined' || !SEED_DATA) return d;
+  const seeded = toSingle(JSON.parse(JSON.stringify(SEED_DATA)), MAIN);
+  seeded.settings = Object.assign(d.settings, seeded.settings || {}, { seeded: true });
+  seeded.vehicles = Object.assign({ [MAIN]: d.vehicles[MAIN] }, seeded.vehicles || {});
+  seeded.ui = Object.assign(d.ui, seeded.ui || {}, { car: MAIN, view: 'dash' });
+  seeded.trips.forEach((t, i) => { if (!t.ord) t.ord = i + 1; });
+  seeded.lastOrd = Math.max(seeded.lastOrd || 0, ...seeded.trips.map(t => t.ord || 0));
+  return seeded;
 }
 
 function loadState(){
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
   if (!s || !s.vehicles || !s.settings) {
-    s = defaultState();
+    s = initialState();
     saveState(s);
     return s;
   }
-  s = migrateLegacy(s);
+  s = collapseStored(s);
   const d = defaultState();
   s.settings = Object.assign(d.settings, s.settings || {});
   s.vehicles = Object.assign(d.vehicles, s.vehicles || {});
@@ -504,7 +519,7 @@ function loadState(){
   s.ui.view = 'dash';
   if (!s.ui.month || !/^\d{4}-\d{2}$/.test(s.ui.month)) s.ui.month = monthNow();
   if (s.ui.month < monthNow()) s.ui.month = monthNow();
-  if (!s.vehicles[s.ui.car]) s.ui.car = CAR_KEYS.find(k => s.vehicles[k]) || 'car1';
+  s.ui.car = MAIN;
   if (!Array.isArray(s.trips)) s.trips = [];
   s.trips.forEach((t, i) => { if (!t.ord) t.ord = i + 1; });
   s.lastOrd = Math.max(s.lastOrd || 0, ...s.trips.map(t => t.ord || 0));
@@ -613,18 +628,6 @@ function render(){
   if (bc) bc.textContent = S.settings.company || '업무용승용차';
 }
 
-function vehSwitcherHtml(){
-  return `<div class="veh-seg">${Object.keys(S.vehicles).map(k => {
-    const v = S.vehicles[k];
-    const on = k === S.ui.car;
-    const live = S.active && S.active.car === k;
-    return `<button class="veh ${on ? 'on' : ''}" onclick="App.pickCar('${k}')">
-      <span class="veh-name">${esc(carLabel(k))}</span>
-      <span class="veh-plate">${live ? '<i class="live-dot"></i>' : ''}${esc(v.plate && v.model ? v.model : '')}</span>
-    </button>`;
-  }).join('')}</div>`;
-}
-
 function monthNavHtml(){
   const st = statsOf(S.ui.car, S.ui.month);
   return `<div class="month-nav">
@@ -654,7 +657,6 @@ function renderDash(){
   const v = S.vehicles[car];
   const st = statsOf(car, S.ui.month);
   const active = S.active;
-  const other = S.active && S.active.car !== car ? S.active : null;
   const last = lastTripOf(car);
   const recent = st.list.slice(-3).reverse();
 
@@ -670,13 +672,6 @@ function renderDash(){
       <button class="btn primary" onclick="App.openStopSheet()">주행 종료</button>
       <button class="btn link" onclick="App.cancelActive()">주행 취소</button>
     </div>`;
-  } else if (other) {
-    const ov = S.vehicles[other.car];
-    actionHtml = `<div class="live" style="border-color:rgba(246,182,74,.35);background:linear-gradient(170deg,rgba(246,182,74,.09),var(--surface))">
-      <div class="live-top"><span class="dot warn"></span><span>${esc(carLabel(other.car))} 주행 중</span><span class="since">${timeOf(other.start)} 출발</span></div>
-      <div class="live-meta" style="margin-top:12px"><div><span>경과</span><b id="liveTimer2">${fmtDuration(Date.now() - parseLocal(other.start).getTime())}</b></div><div><span>GPS 거리</span><b>${fmtDist(other.gpsKm || 0)}</b></div></div>
-      <button class="btn ghost" onclick="App.pickCar('${other.car}')">그 차량 보기</button>
-    </div>`;
   } else {
     actionHtml = `<button class="start-btn" onclick="App.openStartSheet()">
       <span class="start-ico">▶</span>
@@ -689,7 +684,6 @@ function renderDash(){
 
   $('#view-dash').innerHTML = `
     ${STORAGE_OK ? '' : `<div class="warn-box"><b>자동 저장이 제한된 화면입니다</b><span>Chrome이나 삼성 인터넷으로 이 페이지를 열어 주세요. 지금 기록한 내용은 앱을 닫으면 사라질 수 있습니다.</span></div>`}
-    ${vehSwitcherHtml()}
     ${(!S.settings.company && !S.vehicles[car].plate) ? `<div class="note-box" style="margin-bottom:14px">처음이시면 <b style="color:var(--text)">설정</b> 탭에서 상호명·차량번호·계기판을 입력해 주세요. 예전에 받아 둔 JSON 백업이 있으면 설정 → 데이터에서 <b style="color:var(--text)">불러오기</b>로 기록까지 그대로 복원됩니다.</div>` : ''}
     <button class="odo-card" onclick="App.editOdo()">
       <div class="odo-top"><span>현재 계기판</span><span class="pill">${esc(carTitle(car))}</span></div>
@@ -740,7 +734,6 @@ function renderRecords(){
   const st = statsOf(car, S.ui.month);
   const trips = st.list;
   $('#view-records').innerHTML = `
-    ${vehSwitcherHtml()}
     ${monthNavHtml()}
     <div class="card" style="padding:14px">
       <div class="stat-line"><span>총 주행거리</span><b>${fmtKm(st.total)} km</b></div>
@@ -773,20 +766,18 @@ function renderRecords(){
 function renderSettings(){
   const th = S.settings.theme || 'dark';
   const backupTxt = S.settings.lastBackup ? new Date(S.settings.lastBackup).toLocaleString('ko-KR') : '아직 없음';
-  const carCards = Object.keys(S.vehicles).map(k => {
-    const v = S.vehicles[k];
-    return `<div class="card">
-      <div class="card-head"><h3>${esc(carLabel(k))}</h3><span class="chip none">${esc(v.model || '차종 미설정')}</span></div>
+  const mv = S.vehicles[MAIN];
+  const carCard = `<div class="card">
+      <div class="card-head"><h3>내 차량</h3><span class="chip none">${esc(mv.model || '차종 미설정')}</span></div>
       <div class="grid2">
-        <label class="field"><span>차량번호</span><input value="${esc(v.plate)}" onchange="App.setVehicle('${k}','plate',this.value)"></label>
-        <label class="field"><span>차종</span><input value="${esc(v.model)}" onchange="App.setVehicle('${k}','model',this.value)"></label>
-        <label class="field"><span>현재 계기판 (km)</span><input type="number" inputmode="numeric" value="${v.odo}" onchange="App.setVehicle('${k}','odo',this.value)"></label>
-        <label class="field"><span>기본 성명</span><input value="${esc(v.driver)}" onchange="App.setVehicle('${k}','driver',this.value)"></label>
+        <label class="field"><span>차량번호</span><input value="${esc(mv.plate)}" onchange="App.setVehicle('${MAIN}','plate',this.value)" placeholder="예: 12가3456"></label>
+        <label class="field"><span>차종</span><input value="${esc(mv.model)}" onchange="App.setVehicle('${MAIN}','model',this.value)" placeholder="예: 쏘나타"></label>
+        <label class="field"><span>현재 계기판 (km)</span><input type="number" inputmode="numeric" value="${mv.odo}" onchange="App.setVehicle('${MAIN}','odo',this.value)"></label>
+        <label class="field"><span>기본 성명</span><input value="${esc(mv.driver)}" onchange="App.setVehicle('${MAIN}','driver',this.value)"></label>
       </div>
-      <label class="field" style="margin-bottom:6px"><span>기본 부서</span><input value="${esc(v.dept)}" onchange="App.setVehicle('${k}','dept',this.value)"></label>
+      <label class="field" style="margin-bottom:6px"><span>기본 부서</span><input value="${esc(mv.dept)}" onchange="App.setVehicle('${MAIN}','dept',this.value)"></label>
       <p class="small-muted">새 주행 기록의 부서·성명으로 들어갑니다. 비워 두면 기록에도 빈칸으로 들어갑니다.</p>
     </div>`;
-  }).join('');
 
   $('#view-settings').innerHTML = `
     <div class="set-section">회사 정보</div>
@@ -797,7 +788,7 @@ function renderSettings(){
     </div>
 
     <div class="set-section">차량</div>
-    ${carCards}
+    ${carCard}
 
     <div class="set-section">화면</div>
     <div class="card">
@@ -831,7 +822,7 @@ function renderSettings(){
         <button class="dr-btn" style="color:var(--red);border-color:rgba(255,107,125,.3)" onclick="App.resetAll()">초기화</button>
       </div>
       <p class="small-muted" style="margin:12px 0 0">기록은 이 기기 브라우저(localStorage)에만 저장됩니다. 서버로 전송되지 않습니다. 앱을 지우거나 브라우저 데이터를 삭제하면 기록도 사라지니 주기적으로 JSON 백업을 받아 두세요.</p>
-      <p class="small-muted" style="margin:8px 0 0">예전에 받아 둔 백업 파일(오프라인 파일의 설정 → JSON 백업)이 있으면 <b>백업 불러오기</b>로 그대로 복원됩니다. 차량·기록·설정이 함께 들어옵니다.</p>
+      <p class="small-muted" style="margin:8px 0 0">예전에 받아 둔 백업 파일(오프라인 파일의 설정 → JSON 백업)이 있으면 <b>백업 불러오기</b>로 그대로 복원됩니다. 차량·기록·설정이 함께 들어오고, 차량이 여러 대인 백업은 불러올 때 한 대를 고르게 됩니다.</p>
     </div>
 
     <div class="set-section">안내</div>
@@ -839,7 +830,8 @@ function renderSettings(){
       <div class="stat-line"><span>GPS</span><b>${location.protocol === 'https:' ? '사용 가능' : '제한될 수 있음'}</b></div>
       <div class="stat-line"><span>저장 방식</span><b>이 기기 전용</b></div>
       <div class="stat-line"><span>양식</span><b>국세청 운행기록부 (카택스 호환)</b></div>
-      <div class="stat-line"><span>버전</span><b>1.0.0</b></div>
+      <div class="stat-line"><span>오프라인</span><b>캐시로 열림</b></div>
+      <div class="stat-line"><span>버전</span><b>1.1.0</b></div>
       <p class="small-muted" style="margin:12px 0 0">위치 권한은 주행 거리 보조 기록용입니다. 권한이 없어도 계기판 입력만으로 모든 기록과 내보내기가 동작합니다.</p>
     </div>
     <div style="height:10px"></div>
@@ -849,13 +841,6 @@ function renderSettings(){
 /* ---------- navigation ---------- */
 function switchView(name){
   S.ui.view = name;
-  render();
-  window.scrollTo({top:0, behavior:'instant'});
-}
-function pickCar(k){
-  if (!S.vehicles[k]) return;
-  S.ui.car = k;
-  saveState();
   render();
   window.scrollTo({top:0, behavior:'instant'});
 }
@@ -1020,8 +1005,6 @@ function updateLive(){
   if (g) g.textContent = fmtDist(S.active.gpsKm || 0);
   const s = $('#gpsState');
   if (s) s.textContent = geoText();
-  const t2 = $('#liveTimer2');
-  if (t2) t2.textContent = fmtDuration(Date.now() - parseLocal(S.active.start).getTime());
 }
 function requestWakeLock(){
   try {
@@ -1750,6 +1733,44 @@ function backupJson(){
   } catch (e) { toast('백업에 실패했습니다'); }
 }
 function triggerRestore(){ $('#restoreFile').value = ''; $('#restoreFile').click(); }
+function chooseBackupVehicle(data){
+  const keys = vehicleEntries(data);
+  if (keys.length <= 1) return Promise.resolve(keys[0] || MAIN);
+  const countOf = k => (Array.isArray(data.trips) ? data.trips.filter(t => t && t.car === k).length : 0);
+  const def = keys.indexOf(data.ui && data.ui.car) !== -1 ? data.ui.car : keys[0];
+  return new Promise(resolve => {
+    openSheet('불러올 차량 선택', `
+      <p class="sheet-text">이 앱은 차량 한 대 전용입니다. 백업에 차량이 여러 대 들어 있어, 불러올 차량 한 대를 골라 주세요.</p>
+      <label class="field"><span>차량</span><select id="bkCar">
+        ${keys.map(k => { const v = data.vehicles[k] || {}; const name = [v.model, v.plate].filter(Boolean).join(' · ') || k; return `<option value="${esc(k)}"${k === def ? ' selected' : ''}>${esc(name)} · ${countOf(k)}건</option>`; }).join('')}
+      </select></label>
+      <div class="btn-row"><button class="btn ghost" onclick="App.confirmAnswer(false)">취소</button><button class="btn primary" onclick="App.confirmAnswer(true)">이 차량 불러오기</button></div>
+    `);
+    confirmResolve = ok => resolve(ok ? (($('#bkCar') || {}).value || def) : null);
+  });
+}
+function applyRestore(data, key){
+  const keys = vehicleEntries(data);
+  const pick = keys.indexOf(key) !== -1 ? key : keys[0];
+  const incoming = pick ? data.trips.filter(t => t && t.car === pick) : data.trips;
+  askConfirm('백업 불러오기', `기록 ${incoming.length}건을 불러옵니다.
+지금 기록 ${S.trips.length}건은 덮어쓰여집니다.`, '불러오기', false).then(ok => {
+    if (!ok) return;
+    data = toSingle(data, pick || MAIN);
+    data.settings = Object.assign(defaultState().settings, data.settings || {});
+    data.vehicles = Object.assign(defaultState().vehicles, data.vehicles || {});
+    data.ui = Object.assign(defaultState().ui, data.ui || {}, { car: MAIN, view: 'dash' });
+    data.trips.forEach((t, i) => { if (!t.ord) t.ord = i + 1; });
+    data.lastOrd = Math.max(data.lastOrd || 0, ...data.trips.map(t => t.ord || 0));
+    data.active = data.active || null;
+    if (!data.ui.month) data.ui.month = monthNow();
+    S = data;
+    saveState();
+    closeSheet();
+    render();
+    toast('백업을 불러왔습니다');
+  });
+}
 function onRestoreFile(input){
   const f = input.files && input.files[0];
   if (!f) return;
@@ -1757,22 +1778,8 @@ function onRestoreFile(input){
   reader.onload = () => {
     let data;
     try { data = JSON.parse(reader.result); } catch (e) { toast('JSON 파일을 읽을 수 없습니다'); return; }
-    if (!data || !data.vehicles || !Array.isArray(data.trips)) { toast('백업 파일 형식이 아닙니다'); return; }
-    askConfirm('백업 불러오기', `기록 ${data.trips.length}건을 불러옵니다.\n지금 기록 ${S.trips.length}건은 덮어쓰여집니다.`, '불러오기', false).then(ok => {
-      if (!ok) return;
-      data = migrateLegacy(data);
-      data.settings = Object.assign(defaultState().settings, data.settings || {});
-      data.vehicles = Object.assign(defaultState().vehicles, data.vehicles || {});
-      data.ui = Object.assign(defaultState().ui, data.ui || {});
-      data.active = data.active || null;
-      data.ui.view = 'dash';
-      if (!data.ui.month) data.ui.month = monthNow();
-      if (!data.vehicles[data.ui.car]) data.ui.car = CAR_KEYS.find(k => data.vehicles[k]) || 'car1';
-      S = data;
-      saveState();
-      render();
-      toast('백업을 불러왔습니다');
-    });
+    if (!data || typeof data !== 'object' || !Array.isArray(data.trips) || !vehicleEntries(data).length) { toast('백업 파일 형식이 아닙니다'); return; }
+    chooseBackupVehicle(data).then(key => { if (!key) return; applyRestore(data, key); });
   };
   reader.readAsText(f);
 }
@@ -1828,11 +1835,10 @@ function baseUrl(){
 }
 function openRoutine(){
   const base = baseUrl();
-  const rows = [];
-  CAR_KEYS.filter(k => S.vehicles[k]).forEach(k => {
-    rows.push([carLabel(k) + ' 시작', base + '?car=' + k + '&action=start']);
-    rows.push([carLabel(k) + ' 종료', base + '?car=' + k + '&action=stop']);
-  });
+  const rows = [
+    ['주행 시작', base + '?action=start'],
+    ['주행 종료', base + '?action=stop']
+  ];
   openSheet('갤럭시 루틴으로 자동 기록', `
     <p class="sheet-text">차에 타서 블루투스가 잡히면 주행 시작 화면이, 내리면 종료 화면이 자동으로 열리게 합니다.</p>
     <ol class="steps">
@@ -1846,7 +1852,7 @@ function openRoutine(){
     <div class="note-box">이 주소는 https라서 루틴의 ‘웹사이트 열기’가 그대로 동작합니다. 루틴도 같은 브라우저로 열려야 방금 기록한 계기판 값이 이어집니다.</div>
     <div class="set-section" style="margin-top:4px">복사할 URL</div>
     ${rows.map(u => `<div class="url-row"><code>${esc(u[1])}</code><button onclick="App.copyText(decodeURIComponent('${encodeURIComponent(u[1])}'))">복사</button></div>`).join('')}
-    <p class="small-muted" style="margin-top:10px">같은 주소를 홈 화면에 추가해 두면 앱처럼 한 번에 열 수 있습니다. URL의 car 값(car1·car2)만 바꾸면 다른 차량으로 연결됩니다.</p>
+    <p class="small-muted" style="margin-top:10px">같은 주소를 홈 화면에 추가해 두면 앱처럼 한 번에 열 수 있습니다. 예전에 등록해 둔 주소(예: ?car=car2&amp;action=start)도 똑같이 동작하니 그대로 쓰셔도 됩니다.</p>
     <div class="btn-row one"><button class="btn ghost sm" onclick="App.closeSheet()">닫기</button></div>
   `);
 }
@@ -1865,53 +1871,23 @@ function fallbackCopy(text){
   ta.remove();
 }
 
-/* ---------- url params ---------- */
-function normalizeCarKey(raw){
-  if (!raw) return null;
-  const s = String(raw).trim().toLowerCase();
-  if (S.vehicles[s]) return s;
-  const m = s.match(/^(?:car|차량)?\s*-?\s*([12])$/);
-  if (m) { const k = 'car' + m[1]; if (S.vehicles[k]) return k; }
-  const digits = s.replace(/\D/g, '');
-  if (digits) {
-    const tail = digits.slice(-4);
-    const hit = Object.keys(S.vehicles).find(k => String(S.vehicles[k].plate || '').replace(/\D/g, '').includes(tail));
-    if (hit) return hit;
-  }
-  return null;
-}
+/* ---------- url params ----------
+   ?action=start|stop — 예전 ?car=car1|car2&action=… 처럼 car 값이 붙어 있어도 같은 동작 */
 function handleQuery(){
   let q;
   try { q = new URLSearchParams(location.search); } catch (e) { return; }
-  const carRaw = q.get('car');
   const action = (q.get('action') || '').toLowerCase();
-  if (!carRaw && !action) return;
-  if (carRaw) {
-    const key = normalizeCarKey(carRaw);
-    if (key) S.ui.car = key;
-    else toast('차량을 찾지 못했습니다: ' + carRaw);
-  }
+  if (!action) return;
+  S.ui.car = MAIN;
   saveState();
   render();
   if (action === 'start') {
     setTimeout(() => {
-      if (S.active) { toast(S.active.car === S.ui.car ? '이미 주행 중입니다' : '다른 차량이 주행 중입니다'); switchView('dash'); }
+      if (S.active) { toast('이미 주행 중입니다'); switchView('dash'); }
       else openStartSheet();
     }, 300);
   } else if (action === 'stop') {
-    setTimeout(() => {
-      switchView('dash');
-      if (S.active && S.active.car !== S.ui.car) {
-        const other = S.vehicles[S.active.car];
-        toast(`${carLabel(S.active.car)}가 주행 중입니다`);
-        S.ui.car = S.active.car;
-        saveState();
-        render();
-        openStopSheet();
-        return;
-      }
-      openStopSheet();
-    }, 300);
+    setTimeout(() => { switchView('dash'); openStopSheet(); }, 300);
   }
   try { history.replaceState(null, '', baseUrl()); } catch (e) {}
 }
@@ -1930,11 +1906,17 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && S) 
 if (window.matchMedia) {
   try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.settings.theme === 'system') applyTheme(); }); } catch (e) {}
 }
+/* 오프라인 지원 — 지하주차장처럼 신호가 약해도 저장된 화면을 바로 연다 */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
 setTimeout(handleQuery, 60);
 
 /* ---------- public surface ---------- */
 window.App = {
-  switchView, pickCar, shiftMonth, setMonth,
+  switchView, shiftMonth, setMonth,
   openRoutine, copyText, closeSheet, overlayClick, confirmAnswer:(v) => { const r = confirmResolve; confirmResolve = null; closeSheet(); if (r) r(v); },
   editOdo, saveOdo,
   openStartSheet, beginTrip,
