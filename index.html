@@ -1,0 +1,1952 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080a0e">
+<meta name="mobile-web-app-capable" content="yes">
+<title>운행기록부 · 업무용승용차</title>
+<style>
+:root{
+  --bg:#080a0e; --surface:#11151c; --surface-2:#171d26; --surface-3:#1e2530;
+  --line:#232b37; --line-2:#2c3542;
+  --text:#f2f5f9; --muted:#8a94a6; --muted-2:#5f6878;
+  --accent:#5b8cff; --accent-2:#3ad1a3; --amber:#f6b64a; --red:#ff6b7d;
+  --shadow:0 18px 40px rgba(0,0,0,.45);
+  --r:20px;
+  color-scheme: dark;
+}
+html[data-theme="light"]{
+  --bg:#f1f4f9; --surface:#ffffff; --surface-2:#f5f7fb; --surface-3:#eaeef5;
+  --line:#e1e7f0; --line-2:#d3dae6;
+  --text:#111724; --muted:#687182; --muted-2:#98a2b3;
+  --shadow:0 14px 30px rgba(20,30,50,.08);
+  color-scheme: light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1100px 600px at 50% -220px, rgba(91,140,255,.16), transparent 60%),
+    radial-gradient(700px 500px at 100% 10%, rgba(58,209,163,.07), transparent 60%),
+    var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  min-height:100dvh;
+  -webkit-font-smoothing:antialiased;
+  word-break:keep-all;
+  overflow-wrap:break-word;
+}
+body.no-scroll{overflow:hidden}
+button{font-family:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,select,textarea{font-family:inherit}
+a{color:var(--accent);text-decoration:none}
+.hidden{display:none!important}
+.app{max-width:540px;margin:0 auto;padding:0 16px calc(104px + env(safe-area-inset-bottom))}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 12px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.logo{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#1c2534,#121821);border:1px solid var(--line-2);color:var(--accent);flex:none}
+.logo svg{width:24px;height:24px}
+.brand-title{font-size:16px;font-weight:800;letter-spacing:-.02em}
+.brand-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.icon-btn{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);flex:none;transition:transform .12s,color .12s}
+.icon-btn:active{transform:scale(.94)}
+.icon-btn svg{width:20px;height:20px}
+.icon-btn.sm{width:34px;height:34px;border-radius:11px;font-size:15px}
+
+/* vehicle switch */
+.veh-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:6px;margin-bottom:14px}
+.veh{padding:11px 8px;border-radius:13px;display:flex;flex-direction:column;gap:2px;align-items:center;color:var(--muted);transition:background .15s,color .15s}
+.veh.on{background:var(--surface-3);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-2)}
+.veh-name{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-2)}
+.veh.on .veh-name{color:var(--accent)}
+.veh-plate{font-size:16px;font-weight:800;letter-spacing:.02em;display:flex;align-items:center;gap:6px}
+.veh .live-dot{width:7px;height:7px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 0 3px rgba(58,209,163,.16);display:inline-block}
+
+/* month nav */
+.month-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 12px}
+.month-mid{text-align:center}
+.month-mid b{font-size:15px}
+.month-mid span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.month-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:18px;display:grid;place-items:center}
+.month-btn:active{background:var(--surface-2)}
+
+/* odometer card */
+.odo-card{
+  width:100%;text-align:left;border-radius:24px;padding:20px 20px 18px;
+  background:linear-gradient(160deg, var(--surface-2), var(--surface));
+  border:1px solid var(--line);box-shadow:var(--shadow);position:relative;overflow:hidden;
+}
+.odo-card:after{content:"";position:absolute;right:-60px;top:-80px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle, rgba(91,140,255,.18), transparent 65%)}
+.odo-top{display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative;z-index:1}
+.odo-top span{font-size:13px;color:var(--muted);font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text);background:rgba(255,255,255,.06);border:1px solid var(--line-2);border-radius:999px;padding:6px 10px}
+html[data-theme="light"] .pill{background:rgba(17,23,36,.04)}
+.odo-num{font-size:46px;font-weight:800;letter-spacing:-.035em;line-height:1.05;margin-top:10px;font-variant-numeric:tabular-nums;position:relative;z-index:1}
+.odo-num small{font-size:16px;font-weight:700;color:var(--muted);margin-left:6px;letter-spacing:0}
+.odo-sub{font-size:12px;color:var(--muted-2);margin-top:8px;position:relative;z-index:1}
+.odo-tap{font-size:11px;color:var(--accent);margin-top:3px;position:relative;z-index:1}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:13px 12px}
+.stat-label{font-size:11px;color:var(--muted);display:block;white-space:nowrap}
+.stat-val{font-size:19px;font-weight:800;margin-top:6px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat-val small{font-size:11px;color:var(--muted);font-weight:600;margin-left:2px}
+.ratio{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.ratio-bar{height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}
+.ratio-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .4s}
+.ratio-cap{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:8px}
+.ratio-cap b{color:var(--text)}
+.ratio-note{font-size:11px;color:var(--amber);margin-top:8px}
+
+/* action */
+.action{margin-top:16px}
+.start-btn{
+  width:100%;display:flex;align-items:center;gap:16px;text-align:left;
+  padding:18px 20px;border-radius:22px;color:#fff;
+  background:linear-gradient(135deg,#5b8cff,#3f6df0 55%,#2fbf98);
+  box-shadow:0 16px 34px rgba(70,110,240,.32), inset 0 1px 0 rgba(255,255,255,.22);
+  transition:transform .12s;
+}
+.start-btn:active{transform:scale(.985)}
+.start-ico{width:50px;height:50px;border-radius:16px;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:none;font-size:18px}
+.start-btn b{display:block;font-size:19px;letter-spacing:-.01em}
+.start-btn small{display:block;font-size:12px;opacity:.82;margin-top:4px;line-height:1.4}
+.warn-box{background:rgba(255,107,125,.12);border:1px solid rgba(255,107,125,.35);border-radius:16px;padding:13px 15px;margin-bottom:12px}
+.warn-box b{display:block;font-size:13px;color:#ffb3bc}
+.warn-box span{display:block;font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.6}
+.micro{font-size:11.5px;color:var(--muted-2);margin:10px 4px 0;line-height:1.6}
+.micro a{color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+
+.live{border-radius:22px;border:1px solid rgba(58,209,163,.35);background:linear-gradient(170deg, rgba(58,209,163,.10), var(--surface));padding:16px 18px 14px;box-shadow:var(--shadow)}
+.live-top{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.live-top .since{margin-left:auto;color:var(--muted-2)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted-2);display:inline-block;flex:none}
+.dot.ok{background:var(--accent-2);box-shadow:0 0 0 4px rgba(58,209,163,.15)}
+.dot.warn{background:var(--amber);box-shadow:0 0 0 4px rgba(246,182,74,.14)}
+.dot.err{background:var(--red);box-shadow:0 0 0 4px rgba(255,107,125,.14)}
+.live-dot{width:9px;height:9px;border-radius:50%;background:var(--accent-2);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(58,209,163,.45)}70%{box-shadow:0 0 0 10px rgba(58,209,163,0)}100%{box-shadow:0 0 0 0 rgba(58,209,163,0)}}
+.live-timer{font-size:44px;font-weight:800;letter-spacing:.02em;margin:10px 0 4px;font-variant-numeric:tabular-nums}
+.live-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 14px}
+.live-meta>div{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+html[data-theme="light"] .live-meta>div{background:var(--surface-2)}
+.live-meta span{display:block;font-size:11px;color:var(--muted)}
+.live-meta b{display:block;font-size:15px;margin-top:3px;font-variant-numeric:tabular-nums}
+
+/* buttons */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;border-radius:16px;font-size:16px;font-weight:800;letter-spacing:-.01em;transition:transform .1s,opacity .15s}
+.btn:active{transform:scale(.985)}
+.btn.primary{background:linear-gradient(135deg,#5b8cff,#3f6df0);color:#fff;box-shadow:0 10px 24px rgba(70,110,240,.25)}
+.btn.accent{background:linear-gradient(135deg,#2fbf98,#27a884);color:#04140f}
+.btn.danger{background:rgba(255,107,125,.14);color:var(--red);border:1px solid rgba(255,107,125,.35)}
+.btn.ghost{background:var(--surface-2);border:1px solid var(--line);color:var(--text)}
+.btn.link{height:44px;background:none;color:var(--muted);font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.btn.sm{height:46px;font-size:14px;border-radius:14px}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.btn-row.one{grid-template-columns:1fr}
+.btn:disabled{opacity:.45}
+
+/* sections */
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:24px 2px 10px}
+.section-head h3{font-size:14px;margin:0;letter-spacing:-.01em}
+.link-btn{font-size:12.5px;color:var(--accent);font-weight:700}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.card-head h3{margin:0;font-size:15px;letter-spacing:-.01em}
+.card-note{font-size:12px;color:var(--muted);line-height:1.6;margin:0}
+
+/* trips */
+.trip-list{display:flex;flex-direction:column;gap:8px}
+.trip{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:13px 14px}
+.trip:active{background:var(--surface-2)}
+.trip-main{min-width:0;flex:1}
+.trip-line1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.trip-time{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.trip-note{font-size:13.5px;font-weight:600;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trip-odo{font-size:11px;color:var(--muted-2);margin-top:4px;font-variant-numeric:tabular-nums}
+.trip-dist{font-size:19px;font-weight:800;letter-spacing:-.02em;flex:none;font-variant-numeric:tabular-nums}
+.trip-dist small{font-size:11px;color:var(--muted);font-weight:600;margin-left:2px}
+.chip{display:inline-flex;align-items:center;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:99px;letter-spacing:.02em;border:1px solid transparent;flex:none}
+.chip.commute{color:#8fb3ff;background:rgba(91,140,255,.13);border-color:rgba(91,140,255,.22)}
+.chip.business{color:#5ee0bb;background:rgba(58,209,163,.12);border-color:rgba(58,209,163,.22)}
+.chip.private{color:#c7a86b;background:rgba(246,182,74,.11);border-color:rgba(246,182,74,.2)}
+.chip.none{color:var(--muted);background:var(--surface-3);border-color:var(--line-2)}
+html[data-theme="light"] .chip.commute{color:#3b6ae0}
+html[data-theme="light"] .chip.business{color:#0e8f6d}
+html[data-theme="light"] .chip.private{color:#a57714}
+.day-head{display:flex;align-items:baseline;justify-content:space-between;margin:16px 4px 7px}
+.day-head b{font-size:13px;font-weight:800}
+.day-head span{font-size:11.5px;color:var(--muted)}
+.empty{text-align:center;padding:38px 16px;color:var(--muted);background:var(--surface);border:1px dashed var(--line-2);border-radius:18px}
+.empty b{display:block;color:var(--text);font-size:15px;margin-bottom:6px}
+.empty p{font-size:12.5px;line-height:1.6;margin:0}
+
+/* records toolbar */
+.tool-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 4px}
+.tool{height:52px;border-radius:15px;background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11.5px;color:var(--muted);font-weight:600}
+.tool svg{width:18px;height:18px}
+.tool:active{background:var(--surface-2)}
+.tool.primary{background:rgba(91,140,255,.12);border-color:rgba(91,140,255,.3);color:#a9c0ff}
+html[data-theme="light"] .tool.primary{color:#3b6ae0}
+
+/* fields */
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:13px}
+.field>span{font-size:12px;color:var(--muted);font-weight:600}
+.field input,.field select,.field textarea{
+  width:100%;height:54px;border-radius:14px;border:1px solid var(--line-2);
+  background:var(--surface-2);color:var(--text);padding:0 14px;font-size:17px;font-weight:600;
+  outline:none;font-variant-numeric:tabular-nums;
+}
+.field textarea{height:auto;min-height:64px;padding:13px 14px;font-size:15px;font-weight:500;line-height:1.5;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,140,255,.15)}
+.field input::placeholder,.field textarea::placeholder{color:var(--muted-2);font-weight:500}
+.field .hint{font-size:11px;color:var(--muted-2);line-height:1.5}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.grid2 .field{margin-bottom:12px}
+.form-divider{height:1px;background:var(--line);margin:16px 0}
+.calc-line{display:flex;align-items:center;justify-content:space-between;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px}
+.calc-line span{font-size:12px;color:var(--muted)}
+.check{display:flex;align-items:flex-start;gap:10px;font-size:13px;color:var(--muted);line-height:1.5;margin:2px 0 14px}
+.check input{width:20px;height:20px;margin-top:1px;accent-color:var(--accent);flex:none}
+.calc-line b{font-size:20px;font-variant-numeric:tabular-nums}
+
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:15px;padding:5px}
+.seg button{height:44px;border-radius:11px;font-size:13.5px;font-weight:700;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.18);border:1px solid var(--line-2)}
+.seg button.on.commute{color:#8fb3ff}
+.seg button.on.business{color:#5ee0bb}
+.seg button.on.private{color:#e0bd76}
+
+.sheet-text{font-size:14px;line-height:1.7;color:var(--muted);margin:0 0 6px;white-space:pre-line}
+.stat-line{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.stat-line:last-child{border-bottom:0}
+.stat-line span{color:var(--muted)}
+.stat-line b{font-variant-numeric:tabular-nums}
+.note-box{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:12.5px;color:var(--muted);line-height:1.7;margin:12px 0}
+
+/* settings */
+.set-section{margin:22px 2px 10px;font-size:12px;color:var(--muted-2);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.theme-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:5px}
+.theme-seg button{height:42px;border-radius:10px;font-size:13px;font-weight:700;color:var(--muted)}
+.theme-seg button.on{background:var(--surface);color:var(--text);border:1px solid var(--line-2)}
+.data-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.data-row:last-child{border-bottom:0}
+.data-row .dr-main{min-width:0}
+.data-row b{display:block;font-size:14px}
+.data-row small{display:block;font-size:11.5px;color:var(--muted-2);margin-top:3px;line-height:1.5}
+.data-row .dr-btn{flex:none;height:38px;padding:0 14px;border-radius:11px;background:var(--surface-2);border:1px solid var(--line-2);font-size:12.5px;font-weight:700}
+.url-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.url-row code{flex:1;font-size:11px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:10px 11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.url-row button{flex:none;height:38px;padding:0 12px;border-radius:10px;background:rgba(91,140,255,.14);border:1px solid rgba(91,140,255,.3);color:#a9c0ff;font-size:12px;font-weight:700}
+html[data-theme="light"] .url-row button{color:#3b6ae0}
+.steps{counter-reset:step;margin:0;padding:0;list-style:none}
+.steps li{counter-increment:step;position:relative;padding:0 0 16px 34px;font-size:13px;line-height:1.65;color:var(--muted)}
+.steps li:before{content:counter(step);position:absolute;left:0;top:0;width:22px;height:22px;border-radius:8px;background:var(--surface-3);border:1px solid var(--line-2);color:var(--text);font-size:11px;font-weight:800;display:grid;place-items:center}
+.steps li b{color:var(--text)}
+.small-muted{font-size:11px;color:var(--muted-2);line-height:1.6}
+
+/* tabbar */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(8,10,14,.86);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+html[data-theme="light"] .tabbar{background:rgba(255,255,255,.9)}
+.tabbar .inner{max-width:540px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr)}
+.tab{height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted-2);font-size:10.5px;font-weight:600;letter-spacing:.02em}
+.tab svg{width:22px;height:22px}
+.tab.on{color:var(--accent)}
+
+/* sheet */
+.overlay{position:fixed;inset:0;z-index:60;background:rgba(3,5,8,.62);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .2s}
+.overlay.open{opacity:1}
+.sheet{width:100%;max-width:540px;max-height:92dvh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;padding:8px 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(28px);transition:transform .22s cubic-bezier(.2,.8,.25,1);box-shadow:0 -20px 50px rgba(0,0,0,.4)}
+.overlay.open .sheet{transform:translateY(0)}
+.handle{width:40px;height:4px;border-radius:99px;background:var(--line-2);margin:6px auto 10px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.sheet-head h2{font-size:18px;margin:0;letter-spacing:-.02em}
+.sheet-body{font-size:14px;line-height:1.6}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translate(-50%,14px);z-index:80;background:#1d2531;color:#fff;border:1px solid #303a49;border-radius:13px;padding:12px 18px;font-size:13px;font-weight:600;max-width:88vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+html[data-theme="light"] .toast{background:#111724;border-color:#111724}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* print */
+#printArea{display:none}
+@media print{
+  body{background:#fff!important;color:#000!important}
+  .app,.tabbar,.overlay,.toast{display:none!important}
+  #printArea{display:block!important}
+  @page{size:A4 portrait;margin:8mm}
+  .psheet{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:9px;color:#000}
+  .psheet .ptitle{font-size:16px;font-weight:800;text-align:center;margin:0 0 6px}
+  .psheet table{border-collapse:collapse;width:100%;table-layout:fixed}
+  .psheet table + table{margin-top:-1px}
+  .psheet thead{display:table-header-group}
+  .psheet tfoot{display:table-row-group}
+  .psheet tr{page-break-inside:avoid}
+  .psheet td{border:1px solid #000;padding:2px 3px;text-align:center;height:20px;vertical-align:middle;word-break:keep-all}
+  .psheet .lbl{font-weight:700}
+  .psheet .cap{font-weight:800;font-size:10px;text-align:left;padding-left:6px;background:#f2f2f2}
+  .psheet .num{text-align:right;padding-right:6px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.5v-3.2l1.9-4.6A2 2 0 0 1 7.75 7.5h8.5a2 2 0 0 1 1.85 1.2L20 13.3v3.2"/><path d="M3.2 16.5h17.6"/><circle cx="7.6" cy="17.6" r="1.7"/><circle cx="16.4" cy="17.6" r="1.7"/><path d="M9.5 10.5h5"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">운행기록부</div>
+        <div class="brand-sub" id="brandCompany">업무용승용차</div>
+      </div>
+    </div>
+    <button class="icon-btn" onclick="App.openRoutine()" aria-label="차량 루틴 설정 방법">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v.01M12 13c0-2 2.2-2.1 2.2-4A2.2 2.2 0 0 0 12 6.8 2.3 2.3 0 0 0 9.8 9"/></svg>
+    </button>
+  </header>
+  <main>
+    <section id="view-dash" class="view"></section>
+    <section id="view-records" class="view hidden"></section>
+    <section id="view-settings" class="view hidden"></section>
+  </main>
+</div>
+
+<nav class="tabbar">
+  <div class="inner">
+    <button class="tab" data-tab="dash" onclick="App.switchView('dash')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.7 12 3l9 7.7"/><path d="M5.6 9.6V21h12.8V9.6"/></svg>
+      <span>홈</span>
+    </button>
+    <button class="tab" data-tab="records" onclick="App.switchView('records')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8.5 6.5h12M8.5 12h12M8.5 17.5h12"/><path d="M3.6 6.5h.01M3.6 12h.01M3.6 17.5h.01"/></svg>
+      <span>기록</span>
+    </button>
+    <button class="tab" data-tab="settings" onclick="App.switchView('settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.36a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.64h.09a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+      <span>설정</span>
+    </button>
+  </div>
+</nav>
+
+<div id="overlay" class="overlay hidden" onclick="App.overlayClick(event)">
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true">
+    <div class="handle"></div>
+    <div class="sheet-head">
+      <h2 id="sheetTitle"></h2>
+      <button class="icon-btn sm" onclick="App.closeSheet()" aria-label="닫기">✕</button>
+    </div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status"></div>
+<div id="printArea"></div>
+<input type="file" id="restoreFile" accept="application/json,.json" style="display:none" onchange="App.onRestoreFile(this)">
+
+<script>
+/* ============================================================
+   운행기록부 · single-file web app
+   국세청 업무용승용차 운행기록부 (카택스 양식) 호환
+   ============================================================ */
+'use strict';
+
+
+/* ---------- utils ---------- */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const pad = n => String(n).padStart(2, '0');
+const WEEK = ['일','월','화','수','목','금','토'];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtInt = n => Number(n || 0).toLocaleString('ko-KR');
+function fmtKm(n){
+  const v = Math.round(Number(n || 0) * 10) / 10;
+  return v.toLocaleString('ko-KR', {minimumFractionDigits: Number.isInteger(v) ? 0 : 1, maximumFractionDigits: 1});
+}
+function fmtDist(km){
+  const v = Number(km || 0);
+  if (v > 0 && v < 1) return Math.round(v * 1000).toLocaleString('ko-KR') + ' m';
+  return fmtKm(v) + ' km';
+}
+function num(v){
+  const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '').trim());
+  return isFinite(n) ? n : null;
+}
+function parseLocal(s){
+  if (!s) return null;
+  const [d, t] = String(s).split('T');
+  const [y, m, dd] = d.split('-').map(Number);
+  const [hh, mi] = (t || '00:00').split(':').map(Number);
+  return new Date(y, (m || 1) - 1, dd || 1, hh || 0, mi || 0, 0, 0);
+}
+function isoOf(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function nowISO(){ return isoOf(new Date()); }
+function todayStr(d){ d = d || new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function monthNow(){ const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}`; }
+function weekdayKo(dateStr){ const [y,m,d] = dateStr.split('-').map(Number); return WEEK[new Date(y,m-1,d).getDay()]; }
+function timeOf(iso){ return iso ? iso.slice(11,16) : ''; }
+function fmtDuration(ms){
+  const s = Math.max(0, Math.floor(ms/1000));
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), ss = s%60;
+  return h ? `${h}:${pad(m)}:${pad(ss)}` : `${pad(m)}:${pad(ss)}`;
+}
+function haversine(a, b){
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+  const s = Math.sin(dLat/2)**2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+function uid(){ return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function monthRange(month){
+  const [y,m] = month.split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();
+  return { first: `${month}-01`, last: `${month}-${pad(last)}`, lastDay: last };
+}
+function monthLabel(month){
+  const [y,m] = month.split('-').map(Number);
+  return `${y}년 ${m}월`;
+}
+const PURPOSES = {
+  commute: {label:'출·퇴근', note:'출·퇴근', cls:'commute'},
+  business: {label:'일반업무', note:'일반업무', cls:'business'},
+  private: {label:'비업무', note:'비업무', cls:'private'},
+  none: {label:'미지정', note:'', cls:'none'}
+};
+const purposeOf = p => PURPOSES[p] || PURPOSES.none;
+
+/* ---------- state ---------- */
+const KEY = 'carLogApp.v1';
+let STORAGE_OK = true;
+try { localStorage.setItem('__car_log_test', '1'); localStorage.removeItem('__car_log_test'); } catch (e) { STORAGE_OK = false; }
+let S = null;
+let watchId = null;
+let wakeLock = null;
+let lastSaveAt = 0;
+let toastTimer = null;
+let confirmResolve = null;
+let STOP = { purpose:'business', manual:false, startOdo:0 };
+let CORRECT = { id:'', actual:null };
+let lastErrorNotice = false;
+
+function defaultState(){
+  return {
+    v: 1,
+    createdAt: new Date().toISOString(),
+    lastOrd: 0,
+    settings: {
+      company: '',
+      bizNo: '',
+      theme: 'dark',
+      lastBackup: null,
+      seeded: true
+    },
+    vehicles: {
+      'car1': { plate:'', model:'', odo:0, dept:'', driver:'' },
+      'car2': { plate:'', model:'', odo:0, dept:'', driver:'' }
+    },
+    trips: [],
+    active: null,
+    ui: { car:'car1', month: monthNow(), view:'dash' }
+  };
+}
+
+const CAR_KEYS = ['car1', 'car2'];
+
+/* 표시용 이름: 차량번호 → 차종 → '차량 1/2' */
+function carLabel(k){
+  const v = (S && S.vehicles && S.vehicles[k]) || {};
+  return String(v.plate || '').trim() || String(v.model || '').trim() || (k === 'car2' ? '차량 2' : '차량 1');
+}
+function carTitle(k){
+  const v = (S && S.vehicles && S.vehicles[k]) || {};
+  const parts = [String(v.model || '').trim(), String(v.plate || '').trim()].filter(Boolean);
+  return parts.length ? parts.join(' · ') : carLabel(k);
+}
+
+/* 이전 백업(차량 키가 임의의 값일 때)을 car1/car2 로 옮긴다 */
+function migrateLegacy(data){
+  if (!data || !data.vehicles || typeof data.vehicles !== 'object') return data;
+  const keys = Object.keys(data.vehicles);
+  const map = {};
+  keys.forEach((k, i) => {
+    if (CAR_KEYS.indexOf(k) !== -1) return;
+    const free = CAR_KEYS.find(c => !data.vehicles[c] && !Object.values(map).includes(c));
+    if (free) map[k] = free;
+  });
+  if (!Object.keys(map).length) return data;
+  const remap = k => map[k] || k;
+  const nv = {};
+  keys.forEach(k => { nv[remap(k)] = data.vehicles[k]; });
+  data.vehicles = nv;
+  if (Array.isArray(data.trips)) data.trips.forEach(t => { if (t && t.car) t.car = remap(t.car); });
+  if (data.ui) data.ui.car = remap(data.ui.car);
+  if (data.active) data.active.car = remap(data.active.car);
+  const uiCar = data.ui && data.ui.car;
+  if (uiCar && !nv[uiCar] && nv[CAR_KEYS[0]]) data.ui.car = CAR_KEYS[0];
+  return data;
+}
+
+function loadState(){
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+  if (!s || !s.vehicles || !s.settings) {
+    s = defaultState();
+    saveState(s);
+    return s;
+  }
+  s = migrateLegacy(s);
+  const d = defaultState();
+  s.settings = Object.assign(d.settings, s.settings || {});
+  s.vehicles = Object.assign(d.vehicles, s.vehicles || {});
+  Object.keys(d.vehicles).forEach(k => { s.vehicles[k] = Object.assign(d.vehicles[k], s.vehicles[k] || {}); });
+  s.ui = Object.assign(d.ui, s.ui || {});
+  s.ui.view = 'dash';
+  if (!s.ui.month || !/^\d{4}-\d{2}$/.test(s.ui.month)) s.ui.month = monthNow();
+  if (s.ui.month < monthNow()) s.ui.month = monthNow();
+  if (!s.vehicles[s.ui.car]) s.ui.car = CAR_KEYS.find(k => s.vehicles[k]) || 'car1';
+  if (!Array.isArray(s.trips)) s.trips = [];
+  s.trips.forEach((t, i) => { if (!t.ord) t.ord = i + 1; });
+  s.lastOrd = Math.max(s.lastOrd || 0, ...s.trips.map(t => t.ord || 0));
+  if (s.active && !s.active.start) s.active = null;
+  return s;
+}
+
+function saveState(target){
+  const st = target || S;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(st));
+    lastErrorNotice = false;
+  } catch (e) {
+    if (!lastErrorNotice) { lastErrorNotice = true; setTimeout(() => toast('저장 공간을 사용할 수 없습니다. 백업 파일을 만들어 주세요.'), 400); }
+  }
+  lastSaveAt = Date.now();
+}
+function saveThrottled(){
+  if (Date.now() - lastSaveAt > 8000) saveState();
+}
+
+/* ---------- derived ---------- */
+function cmpTrips(a, b){
+  const da = a.start.slice(0,10), db = b.start.slice(0,10);
+  if (da !== db) return da < db ? -1 : 1;
+  const ta = a.timeUnknown ? 0 : Number(a.start.slice(11,13)) * 60 + Number(a.start.slice(14,16));
+  const tb = b.timeUnknown ? 0 : Number(b.start.slice(11,13)) * 60 + Number(b.start.slice(14,16));
+  if (ta !== tb) return ta - tb;
+  return (a.ord || 0) - (b.ord || 0);
+}
+function tripsOf(car, month){
+  return S.trips
+    .filter(t => t.car === car && (!month || t.start.slice(0,7) === month))
+    .sort(cmpTrips);
+}
+function distOf(t){ return Math.max(0, Math.round((t.endOdo || 0) - (t.startOdo || 0))); }
+function isBiz(t){ return t.purpose === 'commute' || t.purpose === 'business'; }
+function statsOf(car, month){
+  const list = tripsOf(car, month);
+  let total = 0, biz = 0, commute = 0, business = 0, priv = 0, unknown = 0;
+  list.forEach(t => {
+    const d = distOf(t);
+    total += d;
+    if (t.purpose === 'commute') { commute += d; biz += d; }
+    else if (t.purpose === 'business') { business += d; biz += d; }
+    else if (t.purpose === 'private') { priv += d; }
+    else { unknown += d; }
+  });
+  const days = new Set(list.map(t => t.start.slice(0,10)));
+  return { list, total, biz, commute, business, priv, unknown, count:list.length, days:days.size, ratio: total ? biz / total * 100 : 0 };
+}
+function lastTripOf(car){
+  const l = S.trips.filter(t => t.car === car).sort(cmpTrips);
+  return l.length ? l[l.length - 1] : null;
+}
+function tripById(id){ return S.trips.find(t => t.id === id) || null; }
+function currentVehicle(){ return S.vehicles[S.ui.car]; }
+
+/* ---------- ui plumbing ---------- */
+function toast(msg){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+function openSheet(title, html){
+  $('#sheetTitle').textContent = title;
+  $('#sheetBody').innerHTML = html;
+  const ov = $('#overlay');
+  ov.classList.remove('hidden');
+  requestAnimationFrame(() => ov.classList.add('open'));
+  document.body.classList.add('no-scroll');
+  $('#sheet').scrollTop = 0;
+}
+function closeSheet(){
+  const ov = $('#overlay');
+  ov.classList.remove('open');
+  document.body.classList.remove('no-scroll');
+  if (confirmResolve) { const r = confirmResolve; confirmResolve = null; r(false); }
+  setTimeout(() => { if (!ov.classList.contains('open')) ov.classList.add('hidden'); }, 220);
+}
+function overlayClick(e){ if (e.target === $('#overlay')) closeSheet(); }
+function askConfirm(title, message, okText, danger){
+  return new Promise(resolve => {
+    confirmResolve = resolve;
+    openSheet(title, `<p class="sheet-text">${esc(message)}</p>
+      <div class="btn-row">
+        <button class="btn ghost" onclick="App.confirmAnswer(false)">취소</button>
+        <button class="btn ${danger ? 'danger' : 'primary'}" onclick="App.confirmAnswer(true)">${esc(okText || '확인')}</button>
+      </div>`);
+  });
+}
+
+/* ---------- rendering ---------- */
+function render(){
+  const v = S.ui.view;
+  $('#view-dash').classList.toggle('hidden', v !== 'dash');
+  $('#view-records').classList.toggle('hidden', v !== 'records');
+  $('#view-settings').classList.toggle('hidden', v !== 'settings');
+  renderDash();
+  renderRecords();
+  renderSettings();
+  $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === v));
+  const bc = $('#brandCompany');
+  if (bc) bc.textContent = S.settings.company || '업무용승용차';
+}
+
+function vehSwitcherHtml(){
+  return `<div class="veh-seg">${Object.keys(S.vehicles).map(k => {
+    const v = S.vehicles[k];
+    const on = k === S.ui.car;
+    const live = S.active && S.active.car === k;
+    return `<button class="veh ${on ? 'on' : ''}" onclick="App.pickCar('${k}')">
+      <span class="veh-name">${esc(carLabel(k))}</span>
+      <span class="veh-plate">${live ? '<i class="live-dot"></i>' : ''}${esc(v.plate && v.model ? v.model : '')}</span>
+    </button>`;
+  }).join('')}</div>`;
+}
+
+function monthNavHtml(){
+  const st = statsOf(S.ui.car, S.ui.month);
+  return `<div class="month-nav">
+    <button class="month-btn" onclick="App.shiftMonth(-1)" aria-label="이전 달">‹</button>
+    <div class="month-mid"><b>${monthLabel(S.ui.month)}</b><span>${st.count}건 · ${st.days}일 주행</span></div>
+    <button class="month-btn" onclick="App.shiftMonth(1)" aria-label="다음 달">›</button>
+  </div>`;
+}
+
+function tripItemHtml(t){
+  const p = purposeOf(t.purpose);
+  const d = distOf(t);
+  const timeTxt = t.timeUnknown ? '시간 미기록' : `${timeOf(t.start)} → ${timeOf(t.end)}`;
+  const noteTxt = t.note || (t.purpose === 'none' ? '메모 없음' : p.label);
+  return `<button class="trip" onclick="App.editTrip('${t.id}')">
+    <div class="trip-main">
+      <div class="trip-line1"><span class="trip-time">${timeTxt}</span><span class="chip ${p.cls}">${p.label}</span></div>
+      <div class="trip-note">${esc(noteTxt)}</div>
+      <div class="trip-odo">${fmtInt(t.startOdo)} → ${fmtInt(t.endOdo)} km</div>
+    </div>
+    <div class="trip-dist">${fmtKm(d)}<small>km</small></div>
+  </button>`;
+}
+
+function renderDash(){
+  const car = S.ui.car;
+  const v = S.vehicles[car];
+  const st = statsOf(car, S.ui.month);
+  const active = S.active;
+  const other = S.active && S.active.car !== car ? S.active : null;
+  const last = lastTripOf(car);
+  const recent = st.list.slice(-3).reverse();
+
+  let actionHtml = '';
+  if (active && active.car === car) {
+    actionHtml = `<div class="live">
+      <div class="live-top"><span class="live-dot"></span><span>주행 중 · ${esc(carLabel(car))}</span><span class="since">${timeOf(active.start)} 출발</span></div>
+      <div class="live-timer" id="liveTimer">${fmtDuration(Date.now() - parseLocal(active.start).getTime())}</div>
+      <div class="live-meta">
+        <div><span>GPS 누적 거리</span><b id="liveGps">${fmtDist(active.gpsKm || 0)}</b></div>
+        <div><span>GPS 상태</span><b id="gpsState">확인 중</b></div>
+      </div>
+      <button class="btn primary" onclick="App.openStopSheet()">주행 종료</button>
+      <button class="btn link" onclick="App.cancelActive()">주행 취소</button>
+    </div>`;
+  } else if (other) {
+    const ov = S.vehicles[other.car];
+    actionHtml = `<div class="live" style="border-color:rgba(246,182,74,.35);background:linear-gradient(170deg,rgba(246,182,74,.09),var(--surface))">
+      <div class="live-top"><span class="dot warn"></span><span>${esc(carLabel(other.car))} 주행 중</span><span class="since">${timeOf(other.start)} 출발</span></div>
+      <div class="live-meta" style="margin-top:12px"><div><span>경과</span><b id="liveTimer2">${fmtDuration(Date.now() - parseLocal(other.start).getTime())}</b></div><div><span>GPS 거리</span><b>${fmtDist(other.gpsKm || 0)}</b></div></div>
+      <button class="btn ghost" onclick="App.pickCar('${other.car}')">그 차량 보기</button>
+    </div>`;
+  } else {
+    actionHtml = `<button class="start-btn" onclick="App.openStartSheet()">
+      <span class="start-ico">▶</span>
+      <span><b>주행 시작</b><small>시각과 위치를 기록하고, 이전 계기판에 이어서 시작합니다</small></span>
+    </button>
+    <p class="micro">차량 블루투스에 연결되면 갤럭시 루틴이 이 화면을 자동으로 열 수 있어요 · <a href="javascript:void(0)" onclick="App.openRoutine()">설정 방법</a></p>`;
+  }
+
+  const lastTxt = last ? `최근 기록 ${last.start.slice(5,10).replace('-','/')} · ${fmtInt(last.endOdo)} km` : '기록 없음';
+
+  $('#view-dash').innerHTML = `
+    ${STORAGE_OK ? '' : `<div class="warn-box"><b>자동 저장이 제한된 화면입니다</b><span>Chrome이나 삼성 인터넷으로 이 페이지를 열어 주세요. 지금 기록한 내용은 앱을 닫으면 사라질 수 있습니다.</span></div>`}
+    ${vehSwitcherHtml()}
+    ${(!S.settings.company && !S.vehicles[car].plate) ? `<div class="note-box" style="margin-bottom:14px">처음이시면 <b style="color:var(--text)">설정</b> 탭에서 상호명·차량번호·계기판을 입력해 주세요. 예전에 받아 둔 JSON 백업이 있으면 설정 → 데이터에서 <b style="color:var(--text)">불러오기</b>로 기록까지 그대로 복원됩니다.</div>` : ''}
+    <button class="odo-card" onclick="App.editOdo()">
+      <div class="odo-top"><span>현재 계기판</span><span class="pill">${esc(carTitle(car))}</span></div>
+      <div class="odo-num">${fmtInt(v.odo)}<small>km</small></div>
+      <div class="odo-sub">${lastTxt}</div>
+      <div class="odo-tap">탭해서 계기판 수정</div>
+    </button>
+    ${monthNavHtml()}
+    <div class="stats">
+      <div class="stat"><span class="stat-label">이번 달 주행</span><div class="stat-val">${fmtInt(st.total)}<small>km</small></div></div>
+      <div class="stat"><span class="stat-label">업무용 거리</span><div class="stat-val">${fmtInt(st.biz)}<small>km</small></div></div>
+      <div class="stat"><span class="stat-label">기록 건수</span><div class="stat-val">${st.count}<small>건</small></div></div>
+    </div>
+    <div class="ratio">
+      <div class="ratio-bar"><i style="width:${Math.min(100, st.ratio).toFixed(1)}%"></i></div>
+      <div class="ratio-cap"><span>업무용 사용비율</span><b>${st.ratio.toFixed(1)}%</b></div>
+      ${st.unknown > 0 ? `<div class="ratio-note">미지정 ${fmtKm(st.unknown)} km는 비율에서 빠집니다</div>` : ''}
+    </div>
+    <div class="action">${actionHtml}</div>
+    <div class="section-head"><h3>최근 기록</h3><button class="link-btn" onclick="App.switchView('records')">전체 보기 ›</button></div>
+    <div class="trip-list">
+      ${recent.length ? recent.map(tripItemHtml).join('') : `<div class="empty"><b>이번 달 기록이 없습니다</b><p>주행을 시작하거나 기록 탭에서 수동으로 추가할 수 있습니다.</p></div>`}
+    </div>
+    <div style="height:8px"></div>
+  `;
+}
+
+function dayGroupsHtml(list){
+  const groups = new Map();
+  list.forEach(t => {
+    const d = t.start.slice(0,10);
+    if (!groups.has(d)) groups.set(d, []);
+    groups.get(d).push(t);
+  });
+  let html = '';
+  groups.forEach((items, date) => {
+    const km = items.reduce((a, t) => a + distOf(t), 0);
+    const [y,m,d] = date.split('-').map(Number);
+    html += `<div class="day-head"><b>${m}월 ${d}일 ${WEEK[new Date(y,m-1,d).getDay()]}요일</b><span>${fmtKm(km)} km</span></div>`;
+    html += `<div class="trip-list">${items.map(tripItemHtml).join('')}</div>`;
+  });
+  return html;
+}
+
+function renderRecords(){
+  const car = S.ui.car;
+  const v = S.vehicles[car];
+  const st = statsOf(car, S.ui.month);
+  const trips = st.list;
+  $('#view-records').innerHTML = `
+    ${vehSwitcherHtml()}
+    ${monthNavHtml()}
+    <div class="card" style="padding:14px">
+      <div class="stat-line"><span>총 주행거리</span><b>${fmtKm(st.total)} km</b></div>
+      <div class="stat-line"><span>출·퇴근용</span><b>${fmtKm(st.commute)} km</b></div>
+      <div class="stat-line"><span>일반업무용</span><b>${fmtKm(st.business)} km</b></div>
+      <div class="stat-line"><span>비업무용</span><b>${fmtKm(st.priv)} km</b></div>
+      ${st.unknown > 0 ? `<div class="stat-line"><span>미지정</span><b>${fmtKm(st.unknown)} km</b></div>` : ''}
+      <div class="stat-line"><span>업무용 사용비율</span><b>${st.ratio.toFixed(2)}%</b></div>
+    </div>
+    <div class="tool-row">
+      <button class="tool primary" onclick="App.openManual()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        수동 추가
+      </button>
+      <button class="tool" onclick="App.openCorrect()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+        계기판 보정
+      </button>
+      <button class="tool" onclick="App.openExport()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+        내보내기
+      </button>
+    </div>
+    <div class="section-head" style="margin-top:18px"><h3>${monthLabel(S.ui.month)} 기록 · ${esc(carLabel(car))}</h3><span class="small-muted">${trips.length}건</span></div>
+    ${trips.length ? dayGroupsHtml(trips.slice().reverse()) : `<div class="empty"><b>기록이 없습니다</b><p>${monthLabel(S.ui.month)}에 이 차량으로 기록된 운행이 없습니다.<br>수동 추가로 지난 운행을 입력할 수 있습니다.</p><div class="btn-row one" style="margin-top:16px"><button class="btn ghost sm" onclick="App.openManual()">수동 주행 추가</button></div></div>`}
+    <div style="height:10px"></div>
+  `;
+}
+
+function renderSettings(){
+  const th = S.settings.theme || 'dark';
+  const backupTxt = S.settings.lastBackup ? new Date(S.settings.lastBackup).toLocaleString('ko-KR') : '아직 없음';
+  const carCards = Object.keys(S.vehicles).map(k => {
+    const v = S.vehicles[k];
+    return `<div class="card">
+      <div class="card-head"><h3>${esc(carLabel(k))}</h3><span class="chip none">${esc(v.model || '차종 미설정')}</span></div>
+      <div class="grid2">
+        <label class="field"><span>차량번호</span><input value="${esc(v.plate)}" onchange="App.setVehicle('${k}','plate',this.value)"></label>
+        <label class="field"><span>차종</span><input value="${esc(v.model)}" onchange="App.setVehicle('${k}','model',this.value)"></label>
+        <label class="field"><span>현재 계기판 (km)</span><input type="number" inputmode="numeric" value="${v.odo}" onchange="App.setVehicle('${k}','odo',this.value)"></label>
+        <label class="field"><span>기본 성명</span><input value="${esc(v.driver)}" onchange="App.setVehicle('${k}','driver',this.value)"></label>
+      </div>
+      <label class="field" style="margin-bottom:6px"><span>기본 부서</span><input value="${esc(v.dept)}" onchange="App.setVehicle('${k}','dept',this.value)"></label>
+      <p class="small-muted">새 주행 기록의 부서·성명으로 들어갑니다. 비워 두면 기록에도 빈칸으로 들어갑니다.</p>
+    </div>`;
+  }).join('');
+
+  $('#view-settings').innerHTML = `
+    <div class="set-section">회사 정보</div>
+    <div class="card">
+      <label class="field"><span>상호명</span><input value="${esc(S.settings.company)}" onchange="App.setCompany('company',this.value)" placeholder="예: 홍길동상사"></label>
+      <label class="field" style="margin-bottom:0"><span>사업자등록번호</span><input value="${esc(S.settings.bizNo)}" onchange="App.setCompany('bizNo',this.value)" placeholder="000-00-00000" inputmode="numeric"></label>
+      <p class="small-muted" style="margin:12px 0 0">여기서 입력한 값은 이 브라우저에만 저장되고, 엑셀·인쇄 양식의 상호명·사업자등록번호 칸에 들어갑니다.</p>
+    </div>
+
+    <div class="set-section">차량</div>
+    ${carCards}
+
+    <div class="set-section">화면</div>
+    <div class="card">
+      <div class="theme-seg">
+        <button class="${th==='dark'?'on':''}" onclick="App.setTheme('dark')">다크</button>
+        <button class="${th==='light'?'on':''}" onclick="App.setTheme('light')">라이트</button>
+        <button class="${th==='system'?'on':''}" onclick="App.setTheme('system')">시스템</button>
+      </div>
+      <p class="card-note" style="margin-top:10px">밝은 곳에서는 라이트, 밤에는 다크를 권합니다.</p>
+    </div>
+
+    <div class="set-section">갤럭시 루틴</div>
+    <div class="card">
+      <div class="card-head"><h3>블루투스 자동 실행</h3><span class="chip business">자동</span></div>
+      <p class="card-note">차량 블루투스 연결/해제에 맞춰 주행 시작·종료 화면을 자동으로 엽니다.</p>
+      <div class="btn-row one" style="margin-top:12px"><button class="btn ghost sm" onclick="App.openRoutine()">설정 방법과 URL 보기</button></div>
+    </div>
+
+    <div class="set-section">데이터</div>
+    <div class="card">
+      <div class="data-row">
+        <div class="dr-main"><b>JSON 백업</b><small>마지막 백업: ${esc(backupTxt)}</small></div>
+        <button class="dr-btn" onclick="App.backupJson()">저장</button>
+      </div>
+      <div class="data-row">
+        <div class="dr-main"><b>백업 불러오기</b><small>JSON 파일로 기록을 복원합니다</small></div>
+        <button class="dr-btn" onclick="App.triggerRestore()">불러오기</button>
+      </div>
+      <div class="data-row">
+        <div class="dr-main"><b>전체 초기화</b><small>모든 기록과 설정을 삭제합니다</small></div>
+        <button class="dr-btn" style="color:var(--red);border-color:rgba(255,107,125,.3)" onclick="App.resetAll()">초기화</button>
+      </div>
+      <p class="small-muted" style="margin:12px 0 0">기록은 이 기기 브라우저(localStorage)에만 저장됩니다. 서버로 전송되지 않습니다. 앱을 지우거나 브라우저 데이터를 삭제하면 기록도 사라지니 주기적으로 JSON 백업을 받아 두세요.</p>
+      <p class="small-muted" style="margin:8px 0 0">예전에 받아 둔 백업 파일(오프라인 파일의 설정 → JSON 백업)이 있으면 <b>백업 불러오기</b>로 그대로 복원됩니다. 차량·기록·설정이 함께 들어옵니다.</p>
+    </div>
+
+    <div class="set-section">안내</div>
+    <div class="card">
+      <div class="stat-line"><span>GPS</span><b>${location.protocol === 'https:' ? '사용 가능' : '제한될 수 있음'}</b></div>
+      <div class="stat-line"><span>저장 방식</span><b>이 기기 전용</b></div>
+      <div class="stat-line"><span>양식</span><b>국세청 운행기록부 (카택스 호환)</b></div>
+      <div class="stat-line"><span>버전</span><b>1.0.0</b></div>
+      <p class="small-muted" style="margin:12px 0 0">위치 권한은 주행 거리 보조 기록용입니다. 권한이 없어도 계기판 입력만으로 모든 기록과 내보내기가 동작합니다.</p>
+    </div>
+    <div style="height:10px"></div>
+  `;
+}
+
+/* ---------- navigation ---------- */
+function switchView(name){
+  S.ui.view = name;
+  render();
+  window.scrollTo({top:0, behavior:'instant'});
+}
+function pickCar(k){
+  if (!S.vehicles[k]) return;
+  S.ui.car = k;
+  saveState();
+  render();
+  window.scrollTo({top:0, behavior:'instant'});
+}
+function shiftMonth(delta){
+  const [y,m] = S.ui.month.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  S.ui.month = `${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+  saveState();
+  render();
+}
+function setMonth(v){
+  if (!/^\d{4}-\d{2}$/.test(v || '')) return;
+  S.ui.month = v;
+  saveState();
+  render();
+}
+
+/* ---------- odometer edit ---------- */
+function editOdo(){
+  const car = S.ui.car, v = S.vehicles[car];
+  openSheet('계기판 수정', `
+    <p class="sheet-text">${esc(carLabel(car))}의 지금 계기판 값을 입력하세요.</p>
+    <label class="field"><span>현재 계기판 (km)</span><input id="odoInput" type="number" inputmode="numeric" value="${v.odo}" autofocus></label>
+    <p class="hint small-muted">다음 주행의 '주행 전 계기판'으로 이어집니다.</p>
+    <div class="btn-row"><button class="btn ghost" onclick="App.closeSheet()">취소</button><button class="btn primary" onclick="App.saveOdo()">저장</button></div>
+  `);
+  setTimeout(() => { const el = $('#odoInput'); if (el) { el.focus(); el.select(); } }, 250);
+}
+function saveOdo(){
+  const n = num($('#odoInput').value);
+  if (n == null || n < 0) { toast('계기판 값을 확인해 주세요'); return; }
+  const v = currentVehicle();
+  v.odo = Math.round(n);
+  saveState();
+  closeSheet();
+  render();
+  toast(`${carLabel(S.ui.car)} 계기판을 ${fmtInt(v.odo)} km로 저장했습니다`);
+}
+
+/* ---------- start trip ---------- */
+function openStartSheet(){
+  if (S.active) {
+    if (S.active.car !== S.ui.car) {
+      const ov = S.vehicles[S.active.car];
+      toast(`${carLabel(S.active.car)}가 이미 주행 중입니다`);
+      return;
+    }
+    toast('이미 주행 중입니다');
+    return;
+  }
+  const car = S.ui.car, v = S.vehicles[car];
+  STOP = { purpose:'business', manual:false, startOdo:v.odo };
+  openSheet('주행 시작', `
+    <div class="stat-line"><span>차량</span><b>${esc(carTitle(car))}</b></div>
+    <div class="stat-line"><span>출발 시각</span><b>${(() => { const d=new Date(); return `${d.getMonth()+1}월 ${d.getDate()}일 ${WEEK[d.getDay()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`; })()}</b></div>
+    <div class="stat-line" style="margin-bottom:14px"><span>GPS</span><b id="gpsProbe">확인 중…</b></div>
+    <label class="field"><span>주행 전 계기판 (km)</span><input id="startOdo" type="number" inputmode="numeric" value="${v.odo}"><span class="hint">직전 기록의 '주행 후 계기판' 값이 자동으로 들어갑니다. 실제 계기판과 다르면 고쳐 주세요.</span></label>
+    <label class="field"><span>출발 메모 (선택)</span><input id="startNote" type="text" placeholder="예: 본사 → 부산시청" maxlength="60"></label>
+    <div class="note-box">${location.protocol === 'https:' ? '위치 권한을 허용하면 이동 거리가 함께 기록됩니다. 최종 거리는 계기판 값으로 확정합니다.' : '파일로 열면 위치 권한이 제한될 수 있습니다. 그래도 계기판 값으로 정확히 기록됩니다.'}</div>
+    <div class="btn-row"><button class="btn ghost" onclick="App.closeSheet()">취소</button><button class="btn primary" onclick="App.beginTrip()">주행 시작</button></div>
+  `);
+  setTimeout(probeGps, 250);
+}
+function probeGps(){
+  const el = $('#gpsProbe');
+  if (!el) return;
+  if (!navigator.geolocation) { el.innerHTML = '<span class="dot err"></span> 사용 불가'; return; }
+  navigator.geolocation.getCurrentPosition(
+    p => { const e = $('#gpsProbe'); if (e) e.innerHTML = `<span class="dot ok"></span> 확인됨 ±${Math.round(p.coords.accuracy)}m`; },
+    err => {
+      const e = $('#gpsProbe'); if (!e) return;
+      e.innerHTML = err.code === 1 ? '<span class="dot warn"></span> 권한 거부됨' : '<span class="dot warn"></span> 신호 약함';
+    },
+    { enableHighAccuracy:true, timeout:12000, maximumAge:0 }
+  );
+}
+function beginTrip(){
+  const odo = num($('#startOdo').value);
+  if (odo == null || odo < 0) { toast('주행 전 계기판을 확인해 주세요'); return; }
+  const note = ($('#startNote').value || '').trim();
+  const car = S.ui.car;
+  S.active = {
+    car: car,
+    start: nowISO(),
+    startOdo: Math.round(odo),
+    gpsKm: 0,
+    points: [],
+    lastPoint: null,
+    note: note,
+    geo: { status: 'waiting' },
+    dept: S.vehicles[car].dept,
+    driver: S.vehicles[car].driver
+  };
+  S.vehicles[car].odo = Math.round(odo);
+  saveState();
+  startWatch();
+  requestWakeLock();
+  closeSheet();
+  S.ui.view = 'dash';
+  render();
+  toast('주행을 시작했습니다');
+}
+
+/* ---------- gps ---------- */
+function startWatch(){
+  stopWatch();
+  if (!S.active) return;
+  if (!navigator.geolocation) { S.active.geo = { status:'unsupported' }; return; }
+  try {
+    watchId = navigator.geolocation.watchPosition(onPos, onGeoErr, { enableHighAccuracy:true, maximumAge:4000, timeout:20000 });
+  } catch (e) {
+    S.active.geo = { status:'error' };
+  }
+}
+function stopWatch(){
+  if (watchId != null) {
+    try { navigator.geolocation.clearWatch(watchId); } catch (e) {}
+    watchId = null;
+  }
+}
+function onPos(p){
+  if (!S.active) return;
+  const a = S.active;
+  const acc = p.coords.accuracy || 999;
+  const pt = { lat:p.coords.latitude, lon:p.coords.longitude, t:p.timestamp, acc:acc };
+  a.geo = { status:'ok', accuracy:Math.round(acc), at:Date.now() };
+  if (a.lastPoint) {
+    const dt = (pt.t - a.lastPoint.t) / 1000;
+    const d = haversine(a.lastPoint, pt);
+    const kmh = dt > 0 ? d / dt * 3600 : 0;
+    if (pt.acc <= 60 && a.lastPoint.acc <= 60 && dt >= 0.8 && kmh < 200 && d >= 0.003 && d < 5) {
+      a.gpsKm = (a.gpsKm || 0) + d;
+    }
+  }
+  a.lastPoint = pt;
+  if (!a.points) a.points = [];
+  if (a.points.length < 2000) a.points.push([pt.lat, pt.lon, pt.t]);
+  updateLive();
+  saveThrottled();
+}
+function onGeoErr(err){
+  if (!S.active) return;
+  S.active.geo = { status: err.code === 1 ? 'denied' : (err.code === 3 ? 'timeout' : 'unavailable') };
+  updateLive();
+  saveState();
+}
+function geoText(){
+  const g = S.active && S.active.geo;
+  if (!g) return '확인 중';
+  if (g.status === 'ok') return `±${g.accuracy}m`;
+  if (g.status === 'waiting') return '수신 중';
+  if (g.status === 'denied') return '권한 거부';
+  if (g.status === 'unsupported') return '미지원';
+  if (g.status === 'timeout') return '신호 약함';
+  return '사용 불가';
+}
+function updateLive(){
+  if (!S.active) return;
+  const el = $('#liveTimer');
+  if (el) el.textContent = fmtDuration(Date.now() - parseLocal(S.active.start).getTime());
+  const g = $('#liveGps');
+  if (g) g.textContent = fmtDist(S.active.gpsKm || 0);
+  const s = $('#gpsState');
+  if (s) s.textContent = geoText();
+  const t2 = $('#liveTimer2');
+  if (t2) t2.textContent = fmtDuration(Date.now() - parseLocal(S.active.start).getTime());
+}
+function requestWakeLock(){
+  try {
+    if ('wakeLock' in navigator && !wakeLock) {
+      navigator.wakeLock.request('screen').then(w => { wakeLock = w; }).catch(() => {});
+    }
+  } catch (e) {}
+}
+function releaseWakeLock(){
+  try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
+}
+
+/* ---------- stop trip ---------- */
+function openStopSheet(){
+  const car = S.ui.car;
+  const a = S.active && S.active.car === car ? S.active : null;
+  const v = S.vehicles[car];
+  if (!a) {
+    // manual stop fallback (e.g. routine fired after data was cleared)
+    STOP = { purpose:'business', manual:true, startOdo:v.odo };
+    openSheet('주행 종료 기록', `
+      <p class="sheet-text">진행 중인 주행이 없습니다. 계기판 값을 입력해 방금 운행을 기록하세요.</p>
+      <label class="field"><span>주행 전 계기판 (km)</span><input id="stopStartOdo" type="number" inputmode="numeric" value="${v.odo}"></label>
+      <label class="field"><span>주행 후 계기판 (km)</span><input id="stopOdo" type="number" inputmode="numeric" placeholder="지금 계기판" oninput="App.calcStop()"><span class="hint">현재 계기판을 그대로 입력하세요.</span></label>
+      <div class="calc-line"><span>주행거리</span><b id="stopDist">0 km</b></div>
+      ${purposeSegHtml('business')}
+      <label class="field" style="margin-top:14px"><span>메모 (선택)</span><input id="stopNote" type="text" placeholder="예: 본사 → 양산 물류창고" maxlength="60"></label>
+      <div class="btn-row"><button class="btn ghost" onclick="App.closeSheet()">취소</button><button class="btn primary" onclick="App.saveStop()">기록 저장</button></div>
+    `);
+    return;
+  }
+  const elapsed = Date.now() - parseLocal(a.start).getTime();
+  const gpsGain = Math.max(1, Math.round(a.gpsKm || 0));
+  const suggested = (a.gpsKm || 0) >= 0.3 ? a.startOdo + gpsGain : null;
+  STOP = { purpose:'business', manual:false, startOdo:a.startOdo };
+  openSheet('주행 종료', `
+    <div class="stat-line"><span>차량</span><b>${esc(carTitle(car))}</b></div>
+    <div class="stat-line"><span>출발</span><b>${timeOf(a.start)}</b></div>
+    <div class="stat-line"><span>경과</span><b>${fmtDuration(elapsed)}</b></div>
+    <div class="stat-line" style="margin-bottom:14px"><span>GPS 거리</span><b>${fmtDist(a.gpsKm || 0)}</b></div>
+    <label class="field"><span>주행 후 계기판 (km)</span><input id="stopOdo" type="number" inputmode="numeric" value="${suggested == null ? '' : suggested}" placeholder="지금 계기판" oninput="App.calcStop()"><span class="hint">${suggested == null ? 'GPS 신호가 없어 비어 있습니다. 지금 계기판을 입력하세요.' : 'GPS로 계산한 값이 들어 있습니다. 계기판을 보고 정확히 고쳐 주세요.'}</span></label>
+    <div class="calc-line"><span>주행거리</span><b id="stopDist">${suggested == null ? '0' : fmtKm(suggested - a.startOdo)} km</b></div>
+    ${purposeSegHtml('business')}
+    <label class="field" style="margin-top:14px"><span>메모 (선택)</span><input id="stopNote" type="text" placeholder="예: 본사 → 양산 물류창고" value="${esc(a.note || '')}" maxlength="60"></label>
+    <div class="btn-row"><button class="btn ghost" onclick="App.closeSheet()">취소</button><button class="btn primary" onclick="App.saveStop()">기록 저장</button></div>
+  `);
+  setTimeout(updateStopDist, 30);
+}
+function purposeSegHtml(sel){
+  const opts = [
+    ['business','일반업무용','business'],
+    ['commute','출·퇴근용','commute'],
+    ['private','비업무용','private']
+  ];
+  return `<div class="seg" id="purposeSeg">${opts.map(o =>
+    `<button class="${o[2]} ${sel===o[0]?'on':''}" data-p="${o[0]}" onclick="App.setPurpose('${o[0]}')">${o[1]}</button>`
+  ).join('')}</div>`;
+}
+function setPurpose(p){
+  STOP.purpose = p;
+  $$('#purposeSeg button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+}
+function updateStopDist(){
+  const el = $('#stopDist');
+  if (!el) return;
+  const startOdo = STOP.manual ? num($('#stopStartOdo') ? $('#stopStartOdo').value : 0) : STOP.startOdo;
+  const end = num($('#stopOdo') ? $('#stopOdo').value : 0);
+  const d = (startOdo != null && end != null) ? end - startOdo : 0;
+  el.textContent = fmtKm(Math.max(0, d)) + ' km';
+}
+function calcStop(){ updateStopDist(); }
+function saveStop(){
+  const car = S.ui.car;
+  const v = S.vehicles[car];
+  const endOdo = num($('#stopOdo').value);
+  const startOdo = STOP.manual ? num($('#stopStartOdo').value) : STOP.startOdo;
+  if (endOdo == null || startOdo == null) { toast('계기판 값을 입력해 주세요'); return; }
+  if (endOdo < startOdo) { toast('주행 후 계기판이 주행 전보다 작습니다'); return; }
+  const note = ($('#stopNote').value || '').trim();
+  const now = new Date();
+  let startISO = nowISO(), timeUnknown = false;
+  if (!STOP.manual && S.active) startISO = S.active.start;
+  else timeUnknown = true;
+  const trip = {
+    id: uid(),
+    car: car,
+    start: startISO,
+    end: STOP.manual ? nowISO() : nowISO(),
+    timeUnknown: timeUnknown,
+    startOdo: Math.round(startOdo),
+    endOdo: Math.round(endOdo),
+    purpose: STOP.purpose,
+    note: note,
+    dept: v.dept,
+    driver: v.driver,
+    gpsKm: (!STOP.manual && S.active) ? Math.round((S.active.gpsKm || 0) * 100) / 100 : null,
+    source: 'app',
+    ord: (S.lastOrd = (S.lastOrd || 0) + 1)
+  };
+  S.trips.push(trip);
+  v.odo = Math.round(endOdo);
+  if (!STOP.manual) {
+    S.active = null;
+    stopWatch();
+    releaseWakeLock();
+  }
+  saveState();
+  closeSheet();
+  S.ui.view = 'dash';
+  render();
+  toast(`${fmtKm(distOf(trip))} km 저장 · ${purposeOf(trip.purpose).label}`);
+}
+function cancelActive(){
+  if (!S.active) return;
+  askConfirm('주행 취소', '지금까지의 주행을 기록하지 않고 취소할까요?\n계기판 값은 바뀌지 않습니다.', '주행 취소', true).then(ok => {
+    if (!ok) return;
+    S.active = null;
+    stopWatch();
+    releaseWakeLock();
+    saveState();
+    render();
+    toast('주행을 취소했습니다');
+  });
+}
+
+/* ---------- manual add ---------- */
+function openManual(){
+  const car = S.ui.car, v = S.vehicles[car];
+  const all = tripsOf(car);
+  const last = all.length ? all[all.length - 1] : null;
+  const now = new Date();
+  openSheet('수동 주행 추가', `
+    <div class="grid2">
+      <label class="field"><span>날짜</span><input id="mDate" type="date" value="${todayStr(now)}"></label>
+      <label class="field"><span>목적</span><select id="mPurpose">
+        <option value="business">일반업무용</option>
+        <option value="commute">출·퇴근용</option>
+        <option value="private">비업무용</option>
+      </select></label>
+      <label class="field"><span>시작 시각</span><input id="mStart" type="time" value="${pad(now.getHours())}:${pad(now.getMinutes())}"></label>
+      <label class="field"><span>종료 시각</span><input id="mEnd" type="time" value="${pad(now.getHours())}:${pad(now.getMinutes())}"></label>
+    </div>
+    <div class="grid2">
+      <label class="field"><span>주행 전 계기판 (km)</span><input id="mStartOdo" type="number" inputmode="numeric" value="${last ? last.endOdo : v.odo}" oninput="App.calcManual()"></label>
+      <label class="field"><span>주행 후 계기판 (km)</span><input id="mEndOdo" type="number" inputmode="numeric" value="${last ? last.endOdo : v.odo}" oninput="App.calcManual()"></label>
+    </div>
+    <div class="calc-line"><span>주행거리</span><b id="mDist">0 km</b></div>
+    <p class="hint small-muted" style="margin:-6px 0 12px">직전 기록의 주행 후 계기판은 ${last ? fmtInt(last.endOdo) + ' km' : '없음'}입니다. 이어서 입력하면 계기판이 끊기지 않습니다.</p>
+    <label class="field"><span>메모 (선택)</span><input id="mNote" type="text" placeholder="예: 부산 본사 → 양산 물류창고" maxlength="60"></label>
+    <div class="btn-row"><button class="btn ghost" onclick="App.closeSheet()">취소</button><button class="btn primary" onclick="App.saveManual()">추가</button></div>
+  `);
+  setTimeout(calcManual, 30);
+}
+function calcManual(){
+  const a = num($('#mStartOdo').value), b = num($('#mEndOdo').value);
+  const el = $('#mDist'); if (!el) return;
+  el.textContent = ((a != null && b != null) ? fmtKm(Math.max(0, b - a)) : '0') + ' km';
+}
+function saveManual(){
+  const car = S.ui.car, v = S.vehicles[car];
+  const date = $('#mDate').value;
+  const st = $('#mStart').value;
+  const en = $('#mEnd').value;
+  const a = num($('#mStartOdo').value);
+  const b = num($('#mEndOdo').value);
+  const purpose = $('#mPurpose').value;
+  const note = ($('#mNote').value || '').trim();
+  if (!date) { toast('날짜를 선택해 주세요'); return; }
+  if (a == null || b == null) { toast('계기판 값을 입력해 주세요'); return; }
+  if (b < a) { toast('주행 후 계기판이 주행 전보다 작습니다'); return; }
+  if (st && en && en < st) { toast('종료 시각이 시작 시각보다 빠릅니다'); return; }
+  const trip = {
+    id: uid(),
+    car: car,
+    start: date + 'T' + (st || '00:00'),
+    end: date + 'T' + (en || st || '00:00'),
+    timeUnknown: false,
+    startOdo: Math.round(a),
+    endOdo: Math.round(b),
+    purpose: purpose,
+    note: note,
+    dept: v.dept,
+    driver: v.driver,
+    gpsKm: null,
+    source: 'app',
+    ord: (S.lastOrd = (S.lastOrd || 0) + 1)
+  };
+  S.trips.push(trip);
+  if (Math.round(b) > v.odo) v.odo = Math.round(b);
+  saveState();
+  closeSheet();
+  render();
+  toast(`기록을 추가했습니다 · ${fmtKm(distOf(trip))} km`);
+}
+
+/* ---------- edit trip ---------- */
+function editTrip(id){
+  const t = tripById(id);
+  if (!t) return;
+  const car = t.car, v = S.vehicles[car];
+  if (S.ui.car !== car) S.ui.car = car;
+  const p = purposeOf(t.purpose);
+  openSheet('기록 수정', `
+    <div class="stat-line"><span>차량</span><b>${esc(carTitle(car))}</b></div>
+    <div class="grid2" style="margin-top:14px">
+      <label class="field"><span>시작</span><input id="eStart" type="datetime-local" value="${t.start.slice(0,16)}"></label>
+      <label class="field"><span>종료</span><input id="eEnd" type="datetime-local" value="${t.end.slice(0,16)}"></label>
+      <label class="field"><span>주행 전 계기판</span><input id="eStartOdo" type="number" inputmode="numeric" value="${t.startOdo}" oninput="App.calcEdit()"></label>
+      <label class="field"><span>주행 후 계기판</span><input id="eEndOdo" type="number" inputmode="numeric" value="${t.endOdo}" oninput="App.calcEdit()"></label>
+    </div>
+    <div class="calc-line"><span>주행거리</span><b id="eDist">${fmtKm(distOf(t))} km</b></div>
+    <div class="seg" id="ePurpose">
+      <button class="business ${t.purpose==='business'?'on':''}" data-p="business" onclick="App.setEditPurpose('business')">일반업무용</button>
+      <button class="commute ${t.purpose==='commute'?'on':''}" data-p="commute" onclick="App.setEditPurpose('commute')">출·퇴근용</button>
+      <button class="private ${t.purpose==='private'?'on':''}" data-p="private" onclick="App.setEditPurpose('private')">비업무용</button>
+    </div>
+    <div class="grid2" style="margin-top:14px">
+      <label class="field"><span>부서</span><input id="eDept" value="${esc(t.dept || v.dept)}"></label>
+      <label class="field"><span>성명</span><input id="eDriver" value="${esc(t.driver || v.driver)}"></label>
+    </div>
+    <label class="field"><span>메모</span><input id="eNote" value="${esc(t.note || '')}" maxlength="60"></label>
+    <label class="check"><input id="eShift" type="checkbox" checked><span>이 기록의 계기판이 바뀌면 이후 기록도 함께 보정</span></label>
+    ${t.timeUnknown ? '<p class="hint small-muted">카택스에서 가져온 기록이라 시간 정보가 없습니다.</p>' : ''}
+    <div class="btn-row" style="grid-template-columns:1fr 1fr">
+      <button class="btn danger" onclick="App.deleteTrip('${t.id}')">삭제</button>
+      <button class="btn primary" onclick="App.saveTrip('${t.id}')">저장</button>
+    </div>
+  `);
+  editPurpose = t.purpose;
+  setTimeout(calcEdit, 30);
+}
+let editPurpose = 'business';
+function setEditPurpose(p){
+  editPurpose = p;
+  $$('#ePurpose button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+}
+function calcEdit(){
+  const a = num($('#eStartOdo').value), b = num($('#eEndOdo').value);
+  const el = $('#eDist'); if (!el) return;
+  el.textContent = ((a != null && b != null) ? fmtKm(Math.max(0, b - a)) : '0') + ' km';
+}
+function saveTrip(id){
+  const t = tripById(id);
+  if (!t) return;
+  const s = $('#eStart').value, e = $('#eEnd').value;
+  const a = num($('#eStartOdo').value), b = num($('#eEndOdo').value);
+  if (!s || !e) { toast('시각을 입력해 주세요'); return; }
+  if (e < s) { toast('종료 시각이 시작 시각보다 빠릅니다'); return; }
+  if (a == null || b == null) { toast('계기판 값을 입력해 주세요'); return; }
+  if (b < a) { toast('주행 후 계기판이 주행 전보다 작습니다'); return; }
+  const oldEnd = t.endOdo;
+  const delta = Math.round(b) - oldEnd;
+  t.start = s;
+  t.end = e;
+  t.timeUnknown = (t.timeUnknown && s.slice(11,16) === '00:00' && e.slice(11,16) === '00:00');
+  t.startOdo = Math.round(a);
+  t.endOdo = Math.round(b);
+  t.purpose = editPurpose;
+  t.dept = ($('#eDept').value || '').trim();
+  t.driver = ($('#eDriver').value || '').trim();
+  t.note = ($('#eNote').value || '').trim();
+  const shift = $('#eShift') && $('#eShift').checked;
+  if (shift && delta !== 0) {
+    const car = t.car;
+    const sorted = tripsOf(car);
+    const idx = sorted.findIndex(x => x.id === t.id);
+    for (let i = idx + 1; i < sorted.length; i++) {
+      sorted[i].startOdo += delta;
+      sorted[i].endOdo += delta;
+    }
+    S.vehicles[car].odo = Math.round(S.vehicles[car].odo + delta);
+  } else {
+    const sorted2 = tripsOf(t.car);
+    if (sorted2[sorted2.length - 1] && sorted2[sorted2.length - 1].id === t.id) {
+      S.vehicles[t.car].odo = t.endOdo;
+    }
+  }
+  saveState();
+  closeSheet();
+  render();
+  toast('기록을 수정했습니다');
+}
+function deleteTrip(id){
+  const t = tripById(id);
+  if (!t) return;
+  askConfirm('기록 삭제', `${t.start.slice(0,10)} ${fmtKm(distOf(t))} km 기록을 삭제할까요?\n되돌릴 수 없습니다.`, '삭제', true).then(ok => {
+    if (!ok) return;
+    const car = t.car;
+    S.trips = S.trips.filter(x => x.id !== id);
+    const all = tripsOf(car);
+    if (all.length) S.vehicles[car].odo = all[all.length - 1].endOdo;
+    saveState();
+    closeSheet();
+    render();
+    toast('기록을 삭제했습니다');
+  });
+}
+
+/* ---------- odometer batch correction ---------- */
+function openCorrect(){
+  const car = S.ui.car, v = S.vehicles[car];
+  const list = tripsOf(car).slice().reverse();
+  if (!list.length) { toast('보정할 기록이 없습니다'); return; }
+  openSheet('계기판 일괄 보정', `
+    <p class="sheet-text">실제 계기판과 앱 기록이 어긋났을 때, 기준 기록 이후를 한 번에 맞춥니다.</p>
+    <label class="field"><span>기준 기록</span><select id="cSel" onchange="App.correctPreview()">
+      ${list.map(t => `<option value="${t.id}">${t.start.slice(0,10)} ${t.timeUnknown ? '' : timeOf(t.end)} · ${fmtInt(t.endOdo)} km</option>`).join('')}
+    </select></label>
+    <label class="field"><span>실제 계기판 (km)</span><input id="cActual" type="number" inputmode="numeric" value="${list[0].endOdo}" oninput="App.correctPreview()"><span class="hint">선택한 기록을 마쳤을 때의 실제 계기판 값입니다.</span></label>
+    <div class="note-box" id="cPreview">값을 입력하면 보정 내용이 표시됩니다.</div>
+    <div class="btn-row"><button class="btn ghost" onclick="App.closeSheet()">취소</button><button class="btn primary" onclick="App.applyCorrect()">보정 적용</button></div>
+  `);
+  setTimeout(correctPreview, 30);
+}
+function correctPreview(){
+  const sel = $('#cSel'); if (!sel) return;
+  const t = tripById(sel.value);
+  const act = num($('#cActual').value);
+  const box = $('#cPreview');
+  if (!t || act == null) { box.textContent = '값을 입력하면 보정 내용이 표시됩니다.'; return; }
+  const delta = Math.round(act) - t.endOdo;
+  const car = t.car;
+  const sorted = tripsOf(car);
+  const idx = sorted.findIndex(x => x.id === t.id);
+  const after = sorted.length - idx;
+  CORRECT = { id: t.id, actual: Math.round(act), delta: delta, after: after };
+  box.innerHTML = `기준 기록: ${t.start.slice(0,10)} · ${fmtInt(t.endOdo)} → ${fmtInt(act)} km<br>보정량: <b style="color:var(--text)">${delta >= 0 ? '+' : ''}${fmtInt(delta)} km</b> · 이 기록 포함 ${after}건에 적용`;
+}
+function applyCorrect(){
+  const t = tripById(CORRECT.id);
+  if (!t || CORRECT.actual == null) { toast('기준 기록을 선택해 주세요'); return; }
+  const delta = CORRECT.actual - t.endOdo;
+  const car = t.car;
+  const sorted = tripsOf(car);
+  const idx = sorted.findIndex(x => x.id === t.id);
+  sorted[idx].endOdo = CORRECT.actual;
+  for (let i = idx + 1; i < sorted.length; i++) {
+    sorted[i].startOdo += delta;
+    sorted[i].endOdo += delta;
+  }
+  S.vehicles[car].odo = Math.round(S.vehicles[car].odo + delta);
+  saveState();
+  closeSheet();
+  render();
+  toast(`${delta >= 0 ? '+' : ''}${fmtInt(delta)} km 보정했습니다`);
+}
+
+/* ---------- export ---------- */
+function exportMonthData(car, month){
+  const v = S.vehicles[car];
+  const list = tripsOf(car, month);
+  return { v: v, list: list, stats: statsOf(car, month) };
+}
+function defaultNote(p){ return p === 'commute' ? '출·퇴근' : p === 'business' ? '일반업무' : p === 'private' ? '비업무' : ''; }
+
+function openExport(){
+  const car = S.ui.car, month = S.ui.month;
+  const { v, list, stats } = exportMonthData(car, month);
+  const r = monthRange(month);
+  const noData = list.length === 0;
+  openSheet('국세청 운행기록부 내보내기', `
+    <div class="stat-line"><span>차량</span><b>${esc(v.model)} · ${esc(v.plate)}</b></div>
+    <div class="stat-line"><span>과세기간</span><b>${r.first.replace(/-/g,'.')} ~ ${r.last.replace(/-/g,'.')}</b></div>
+    <div class="stat-line"><span>기록</span><b>${list.length}건</b></div>
+    <div class="stat-line"><span>총 주행</span><b>${fmtKm(stats.total)} km</b></div>
+    <div class="stat-line"><span>업무용</span><b>${fmtKm(stats.biz)} km (${stats.ratio.toFixed(2)}%)</b></div>
+    ${noData ? '<div class="note-box">이 달에는 기록이 없습니다. 빈 양식이 만들어집니다.</div>' : ''}
+    <div class="note-box">카택스에서 받은 양식과 같은 항목으로 만듭니다. 상호명·사업자등록번호는 설정 값, 부서·성명은 각 기록에 저장된 값을 사용합니다.</div>
+    <button class="btn primary" onclick="App.exportXlsx()">엑셀 파일 (.xlsx) 다운로드</button>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn ghost sm" onclick="App.exportCsv()">CSV 저장</button>
+      <button class="btn ghost sm" onclick="App.printForm()">인쇄 / PDF</button>
+    </div>
+  `);
+}
+
+/* ---- minimal OOXML (.xlsx) writer ---- */
+const XML_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const NS_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const NS_PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const xmlEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cS = (ref, style, text) => `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(text)}</t></is></c>`;
+const cN = (ref, style, n) => `<c r="${ref}" s="${style}"><v>${Number(n) || 0}</v></c>`;
+const cE = (ref, style) => (style === undefined ? `<c r="${ref}"/>` : `<c r="${ref}" s="${style}"/>`);
+const cF = (ref, style, f, v) => `<c r="${ref}" s="${style}"><f>${xmlEsc(f)}</f><v>${Number(v) || 0}</v></c>`;
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(u8){
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function makeZip(files){
+  const enc = new TextEncoder();
+  const now = new Date();
+  const dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  const parts = [], central = [];
+  let offset = 0;
+  files.forEach(f => {
+    const name = enc.encode(f.name);
+    const data = (typeof f.data === 'string') ? enc.encode(f.data) : f.data;
+    const crc = crc32(data);
+    const lh = new Uint8Array(30 + name.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true); lv.setUint16(8, 0, true);
+    lv.setUint16(10, dosTime, true); lv.setUint16(12, dosDate, true); lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true);
+    lv.setUint16(26, name.length, true); lv.setUint16(28, 0, true);
+    lh.set(name, 30);
+    parts.push(lh, data);
+
+    const ch = new Uint8Array(46 + name.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true); cv.setUint16(12, dosTime, true); cv.setUint16(14, dosDate, true); cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, name.length, true);
+    cv.setUint16(30, 0, true); cv.setUint16(32, 0, true); cv.setUint16(34, 0, true); cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true); cv.setUint32(42, offset, true);
+    ch.set(name, 46);
+    central.push(ch);
+    offset += lh.length + data.length;
+  });
+  const cdSize = central.reduce((a, b) => a + b.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+  const out = new Uint8Array(offset + cdSize + 22);
+  let p = 0;
+  parts.forEach(part => { out.set(part, p); p += part.length; });
+  central.forEach(c => { out.set(c, p); p += c.length; });
+  out.set(eocd, p);
+  return out;
+}
+
+function buildWorksheet(car, month){
+  const v = S.vehicles[car];
+  const trips = tripsOf(car, month);
+  const n = Math.max(trips.length, 1);
+  const first = 12, last = first + n - 1;
+  const totL = last + 1, totV = last + 2;
+  const rng = monthRange(month);
+  const rows = [];
+  const merges = [
+    'A1:B2','C1:D2','E1:G2','A4:B4','A5:B5','C5:D5','A6:B6','C6:D6','A8:C8',
+    'A9:A11','B9:C10','D9:I9','D10:D11','E10:E11','F10:F11','G10:H10','I10:I11'
+  ];
+  const R = (r, cells, ht) => rows.push(`<row r="${r}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>${cells}</row>`);
+
+  R(1, cS('A1',1,'과   세   기   간') + cE('B1',1) + cS('C1',1,`${rng.first.replace(/-/g,'.')} ~ ${rng.last.replace(/-/g,'.')}`) + cE('D1',1)
+     + cS('E1',2,'업무용승용차 운행기록부') + cE('F1',2) + cE('G1',2) + cS('H1',1,'상     호     명') + cS('I1',1,S.settings.company), 22);
+  R(2, cE('A2',1) + cE('B2',1) + cE('C2',1) + cE('D2',1) + cE('E2',2) + cE('F2',2) + cE('G2',2) + cS('H2',1,'사업자등록번호') + cS('I2',1,S.settings.bizNo), 22);
+  R(3, '', 22);
+  R(4, cS('A4',3,'기본정보') + cE('B4',3), 22);
+  R(5, cS('A5',1,'차       종') + cE('B5',1) + cS('C5',1,'자동차등록번호') + cE('D5',1), 22);
+  R(6, cS('A6',1,v.model) + cE('B6',1) + cS('C6',1,v.plate) + cE('D6',1), 22);
+  R(7, '', 22);
+  R(8, cS('A8',3,'업무용 사용비율 계산') + cE('B8',3) + cE('C8',3), 22);
+  R(9, cS('A9',1,'사용일자(요일)') + cS('B9',1,'사용자') + cE('C9',1) + cS('D9',1,'운    행    내    역') + cE('E9',1) + cE('F9',1) + cE('G9',1) + cE('H9',1) + cE('I9',1), 22);
+  R(10, cE('A10',1) + cE('B10',1) + cE('C10',1) + cS('D10',4,'주행 전 계기판의 거리(Km)') + cS('E10',4,'주행 후 계기판의 거리(Km)') + cS('F10',4,'주행거리(Km)') + cS('G10',4,'업무용 사용거리(Km)') + cE('H10',4) + cS('I10',4,'비    고'), 22);
+  R(11, cE('A11',1) + cS('B11',4,'부서') + cS('C11',4,'성명') + cE('D11',4) + cE('E11',4) + cE('F11',4) + cS('G11',4,'출․퇴근용(Km)') + cS('H11',4,'일반 업무용(Km)') + cE('I11',4), 44);
+
+  let total = 0, biz = 0;
+  for (let i = 0; i < n; i++) {
+    const r = first + i;
+    const t = trips[i];
+    if (!t) {
+      R(r, ['A','B','C','D','E','F','G','H','I'].map((c, j) => cE(c + r, [6,6,6,5,5,5,5,5,6][j])).join(''), 22);
+      continue;
+    }
+    const d = distOf(t);
+    total += d;
+    const cDist = t.purpose === 'commute' ? d : null;
+    const bDist = t.purpose === 'business' ? d : null;
+    if (cDist) biz += cDist;
+    if (bDist) biz += bDist;
+    const date = t.start.slice(0,10);
+    const note = t.note || defaultNote(t.purpose);
+    R(r,
+      cS('A'+r,6,`${date}(${weekdayKo(date)})`) +
+      cS('B'+r,6,t.dept || v.dept) +
+      cS('C'+r,6,t.driver || v.driver) +
+      cN('D'+r,5,t.startOdo) +
+      cN('E'+r,5,t.endOdo) +
+      cN('F'+r,5,d) +
+      (cDist == null ? cE('G'+r,5) : cN('G'+r,5,cDist)) +
+      (bDist == null ? cE('H'+r,5) : cN('H'+r,5,bDist)) +
+      cS('I'+r,6,note)
+    , 22);
+  }
+
+  R(totL, cE('A'+totL,7) + cE('B'+totL,7) + cE('C'+totL,7)
+    + cS('D'+totL,1,'과세기간 총주행 거리(Km)') + cE('E'+totL,1) + cE('F'+totL,1)
+    + cS('G'+totL,1,'과세기간 업무용 사용거리(Km)') + cE('H'+totL,1)
+    + cS('I'+totL,1,'업무용 사용비율'), 33);
+  R(totV, cE('A'+totV,7) + cE('B'+totV,7) + cE('C'+totV,7)
+    + cF('D'+totV,9,`SUM(F${first}:F${last})`,total) + cE('E'+totV,9) + cE('F'+totV,9)
+    + cF('G'+totV,9,`SUM(G${first}:H${last})`,biz) + cE('H'+totV,9)
+    + cF('I'+totV,8,`IFERROR(G${totV}/D${totV},0)`, total ? biz/total : 0), 33);
+
+  merges.push(`A${totL}:C${totV}`, `D${totL}:F${totL}`, `G${totL}:H${totL}`, `D${totV}:F${totV}`, `G${totV}:H${totV}`);
+
+  const cols = `<cols>
+    <col min="1" max="1" width="16" customWidth="1"/>
+    <col min="2" max="2" width="10.5" customWidth="1"/>
+    <col min="3" max="3" width="10" customWidth="1"/>
+    <col min="4" max="4" width="15" customWidth="1"/>
+    <col min="5" max="5" width="15" customWidth="1"/>
+    <col min="6" max="6" width="12" customWidth="1"/>
+    <col min="7" max="7" width="14" customWidth="1"/>
+    <col min="8" max="8" width="14" customWidth="1"/>
+    <col min="9" max="9" width="16" customWidth="1"/>
+  </cols>`;
+
+  return XML_HEAD
+    + `<worksheet xmlns="${NS_MAIN}" xmlns:r="${NS_REL}">`
+    + `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`
+    + `<dimension ref="A1:I${totV}"/>`
+    + `<sheetViews><sheetView showGridLines="0" tabSelected="1" workbookViewId="0"/></sheetViews>`
+    + `<sheetFormatPr defaultRowHeight="22"/>`
+    + cols
+    + `<sheetData>${rows.join('')}</sheetData>`
+    + `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`
+    + `<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>`
+    + `<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>`
+    + `</worksheet>`;
+}
+
+function buildStylesXml(){
+  const xf = (attrs, align) => `<xf ${attrs} xfId="0"${align ? ` applyAlignment="1"` : ''}>${align || ''}</xf>`;
+  const center = (wrap) => `<alignment horizontal="center" vertical="center"${wrap ? ' wrapText="1"' : ''}/>`;
+  const wrap = `<alignment horizontal="center" vertical="center" wrapText="1"/>`;
+  return XML_HEAD
+    + `<styleSheet xmlns="${NS_MAIN}">`
+    + `<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0_);[Red](#,##0)"/></numFmts>`
+    + `<fonts count="3">`
+    + `<font><sz val="11"/><name val="맑은 고딕"/><family val="2"/><charset val="129"/></font>`
+    + `<font><b/><sz val="18"/><name val="맑은 고딕"/><family val="2"/><charset val="129"/></font>`
+    + `<font><b/><sz val="11"/><name val="맑은 고딕"/><family val="2"/><charset val="129"/></font>`
+    + `</fonts>`
+    + `<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7E6E6"/><bgColor indexed="64"/></patternFill></fill></fills>`
+    + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>`
+    + `<border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>`
+    + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
+    + `<cellXfs count="10">`
+    + `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>`
+    + xf('numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"', center(false))
+    + xf('numFmtId="0" fontId="1" fillId="0" borderId="1" applyFont="1" applyBorder="1"', wrap)
+    + `<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>`
+    + xf('numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"', wrap)
+    + xf('numFmtId="3" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1"', center(false))
+    + xf('numFmtId="0" fontId="0" fillId="0" borderId="1" applyBorder="1"', center(false))
+    + xf('numFmtId="0" fontId="0" fillId="2" borderId="1" applyFill="1" applyBorder="1"', center(false))
+    + xf('numFmtId="10" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1"', center(false))
+    + xf('numFmtId="164" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1"', wrap)
+    + `</cellXfs>`
+    + `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>`
+    + `<dxfs count="0"/><tableStyles count="0"/>`
+    + `</styleSheet>`;
+}
+
+function buildXlsxBytes(car, month){
+  const sheet = buildWorksheet(car, month);
+  const ct = XML_HEAD + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
+    + `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`
+    + `<Default Extension="xml" ContentType="application/xml"/>`
+    + `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>`
+    + `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+    + `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>`
+    + `</Types>`;
+  const rels = XML_HEAD + `<Relationships xmlns="${NS_PKG}"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+  const wb = XML_HEAD + `<workbook xmlns="${NS_MAIN}" xmlns:r="${NS_REL}"><sheets><sheet name="운행기록부" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;
+  const wbRels = XML_HEAD + `<Relationships xmlns="${NS_PKG}">`
+    + `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>`
+    + `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`
+    + `</Relationships>`;
+  return makeZip([
+    { name:'[Content_Types].xml', data: ct },
+    { name:'_rels/.rels', data: rels },
+    { name:'xl/workbook.xml', data: wb },
+    { name:'xl/_rels/workbook.xml.rels', data: wbRels },
+    { name:'xl/styles.xml', data: buildStylesXml() },
+    { name:'xl/worksheets/sheet1.xml', data: sheet }
+  ]);
+}
+
+function saveBlob(name, blob){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 2000);
+}
+
+function exportXlsx(){
+  const car = S.ui.car, month = S.ui.month;
+  try {
+    const bytes = buildXlsxBytes(car, month);
+    const r = monthRange(month);
+    const label = (carLabel(car) || '운행기록').replace(/[\\/:*?"<>|\s]+/g, '-');
+    const name = `${label}_${r.first.slice(2).replace(/-/g,'')}~${r.last.slice(2).replace(/-/g,'')}.xlsx`;
+    saveBlob(name, new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    toast('엑셀 파일을 만들었습니다');
+  } catch (e) {
+    toast('엑셀 생성에 실패했습니다: ' + e.message);
+  }
+}
+
+function exportCsv(){
+  const car = S.ui.car, month = S.ui.month;
+  const { list, stats } = exportMonthData(car, month);
+  const head = ['사용일자(요일)','부서','성명','주행 전 계기판의 거리(Km)','주행 후 계기판의 거리(Km)','주행거리(Km)','출·퇴근용(Km)','일반 업무용(Km)','비고'];
+  const q = s => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
+  const lines = [head.map(q).join(',')];
+  list.forEach(t => {
+    const d = distOf(t);
+    lines.push([
+      `${t.start.slice(0,10)}(${weekdayKo(t.start.slice(0,10))})`,
+      t.dept || S.vehicles[car].dept,
+      t.driver || S.vehicles[car].driver,
+      t.startOdo, t.endOdo, d,
+      t.purpose === 'commute' ? d : '',
+      t.purpose === 'business' ? d : '',
+      t.note || defaultNote(t.purpose)
+    ].map(q).join(','));
+  });
+  lines.push(['합계','','','','','' + stats.total,'','' + stats.biz,(stats.ratio).toFixed(2)+'%'].map(q).join(','));
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], {type:'text/csv;charset=utf-8'});
+  const r = monthRange(month);
+  saveBlob(`${(carLabel(car) || '운행기록').replace(/[\\/:*?"<>|\s]+/g, '-')}_${r.first.slice(2).replace(/-/g,'')}~${r.last.slice(2).replace(/-/g,'')}.csv`, blob);
+  toast('CSV 파일을 저장했습니다');
+}
+
+function printForm(){
+  const car = S.ui.car, month = S.ui.month;
+  const v = S.vehicles[car];
+  const list = tripsOf(car, month);
+  const stats = statsOf(car, month);
+  const rng = monthRange(month);
+  let rows = list.map(t => {
+    const d = distOf(t);
+    return `<tr>
+      <td>${t.start.slice(0,10)}(${weekdayKo(t.start.slice(0,10))})</td>
+      <td>${esc(t.dept || v.dept)}</td>
+      <td>${esc(t.driver || v.driver)}</td>
+      <td class="num">${fmtInt(t.startOdo)}</td>
+      <td class="num">${fmtInt(t.endOdo)}</td>
+      <td class="num">${fmtInt(d)}</td>
+      <td class="num">${t.purpose === 'commute' ? fmtInt(d) : ''}</td>
+      <td class="num">${t.purpose === 'business' ? fmtInt(d) : ''}</td>
+      <td>${esc(t.note || defaultNote(t.purpose))}</td>
+    </tr>`;
+  }).join('');
+  if (!list.length) rows = '<tr><td colspan="9" style="height:40px">기록 없음</td></tr>';
+  const cols = '<colgroup><col style="width:14%"><col style="width:9%"><col style="width:8%"><col style="width:11%"><col style="width:11%"><col style="width:9%"><col style="width:11%"><col style="width:11%"><col style="width:16%"></colgroup>';
+  $('#printArea').innerHTML = `<div class="psheet">
+    <div class="ptitle">업무용승용차 운행기록부</div>
+    <table class="meta">
+      ${cols}
+      <tr>
+        <td colspan="4">과세기간: ${rng.first.replace(/-/g,'.')} ~ ${rng.last.replace(/-/g,'.')}</td>
+        <td colspan="2">상호: ${esc(S.settings.company)}</td>
+        <td colspan="3">사업자등록번호: ${esc(S.settings.bizNo)}</td>
+      </tr>
+      <tr>
+        <td colspan="4">차종: ${esc(v.model)}</td>
+        <td colspan="5">자동차등록번호: ${esc(v.plate)}</td>
+      </tr>
+    </table>
+    <table class="data">
+      ${cols}
+      <thead>
+        <tr>
+          <td colspan="9" class="cap">${esc(v.model)} ${esc(v.plate)} · ${rng.first.replace(/-/g,'.')} ~ ${rng.last.replace(/-/g,'.')} · ${esc(S.settings.company)}</td>
+        </tr>
+        <tr>
+          <td rowspan="3">사용일자(요일)</td><td colspan="2" rowspan="2">사용자</td><td colspan="6">운행내역</td>
+        </tr>
+        <tr>
+          <td rowspan="2">주행 전 계기판의 거리(Km)</td><td rowspan="2">주행 후 계기판의 거리(Km)</td><td rowspan="2">주행거리(Km)</td><td colspan="2">업무용 사용거리(Km)</td><td rowspan="2">비고</td>
+        </tr>
+        <tr>
+          <td>부서</td><td>성명</td><td>출·퇴근용(Km)</td><td>일반 업무용(Km)</td>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+      <tfoot>
+        <tr>
+          <td colspan="3"></td><td colspan="3" class="lbl">과세기간 총주행 거리(Km)</td><td colspan="2" class="lbl">과세기간 업무용 사용거리(Km)</td><td class="lbl">업무용 사용비율</td>
+        </tr>
+        <tr>
+          <td colspan="3"></td><td colspan="3" class="num">${fmtInt(stats.total)}</td><td colspan="2" class="num">${fmtInt(stats.biz)}</td><td class="num">${(stats.ratio).toFixed(2)}%</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>`;
+  closeSheet();
+  setTimeout(() => window.print(), 150);
+}
+
+/* ---------- backup / restore ---------- */
+function backupJson(){
+  try {
+    const data = JSON.stringify(S, null, 2);
+    const d = new Date();
+    const name = `car-log-backup-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+    saveBlob(name, new Blob([data], {type:'application/json'}));
+    S.settings.lastBackup = new Date().toISOString();
+    saveState();
+    renderSettings();
+    toast('백업 파일을 저장했습니다');
+  } catch (e) { toast('백업에 실패했습니다'); }
+}
+function triggerRestore(){ $('#restoreFile').value = ''; $('#restoreFile').click(); }
+function onRestoreFile(input){
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); } catch (e) { toast('JSON 파일을 읽을 수 없습니다'); return; }
+    if (!data || !data.vehicles || !Array.isArray(data.trips)) { toast('백업 파일 형식이 아닙니다'); return; }
+    askConfirm('백업 불러오기', `기록 ${data.trips.length}건을 불러옵니다.\n지금 기록 ${S.trips.length}건은 덮어쓰여집니다.`, '불러오기', false).then(ok => {
+      if (!ok) return;
+      data = migrateLegacy(data);
+      data.settings = Object.assign(defaultState().settings, data.settings || {});
+      data.vehicles = Object.assign(defaultState().vehicles, data.vehicles || {});
+      data.ui = Object.assign(defaultState().ui, data.ui || {});
+      data.active = data.active || null;
+      data.ui.view = 'dash';
+      if (!data.ui.month) data.ui.month = monthNow();
+      if (!data.vehicles[data.ui.car]) data.ui.car = CAR_KEYS.find(k => data.vehicles[k]) || 'car1';
+      S = data;
+      saveState();
+      render();
+      toast('백업을 불러왔습니다');
+    });
+  };
+  reader.readAsText(f);
+}
+function resetAll(){
+  askConfirm('전체 초기화', '모든 운행 기록과 설정을 삭제합니다.\n이 작업은 되돌릴 수 없습니다. 먼저 JSON 백업을 권합니다.', '모두 삭제', true).then(ok => {
+    if (!ok) return;
+    S = defaultState();
+    S.settings.seeded = true;
+    saveState();
+    render();
+    closeSheet();
+    toast('초기화했습니다');
+  });
+}
+
+/* ---------- settings ---------- */
+function setVehicle(k, field, value){
+  const v = S.vehicles[k];
+  if (!v) return;
+  if (field === 'odo') {
+    const n = num(value);
+    if (n == null || n < 0) { toast('계기판 값을 확인해 주세요'); return; }
+    v.odo = Math.round(n);
+  } else {
+    v[field] = String(value || '').trim();
+  }
+  saveState();
+  renderDash();
+  renderRecords();
+}
+function setCompany(field, value){
+  S.settings[field] = String(value || '').trim();
+  saveState();
+  const bc = $('#brandCompany'); if (bc) bc.textContent = S.settings.company;
+}
+function setTheme(t){
+  S.settings.theme = t;
+  applyTheme();
+  saveState();
+  renderSettings();
+}
+function applyTheme(){
+  const t = S.settings.theme || 'dark';
+  const dark = t === 'dark' || (t === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? '#080a0e' : '#f1f4f9');
+}
+
+/* ---------- routine guide ---------- */
+function baseUrl(){
+  return window.location.origin + window.location.pathname;
+}
+function openRoutine(){
+  const base = baseUrl();
+  const rows = [];
+  CAR_KEYS.filter(k => S.vehicles[k]).forEach(k => {
+    rows.push([carLabel(k) + ' 시작', base + '?car=' + k + '&action=start']);
+    rows.push([carLabel(k) + ' 종료', base + '?car=' + k + '&action=stop']);
+  });
+  openSheet('갤럭시 루틴으로 자동 기록', `
+    <p class="sheet-text">차에 타서 블루투스가 잡히면 주행 시작 화면이, 내리면 종료 화면이 자동으로 열리게 합니다.</p>
+    <ol class="steps">
+      <li><b>설정 → 모드 및 루틴 → 루틴 → +</b> 로 새 루틴을 만듭니다.</li>
+      <li>조건에 <b>‘블루투스 장치 연결됨’</b>을 추가하고 차량 블루투스를 고릅니다.</li>
+      <li>동작에 <b>‘웹사이트 열기’</b>를 추가하고 아래 <b>시작 URL</b>을 붙여넣습니다.</li>
+      <li>같은 방법으로 조건 <b>‘블루투스 장치 연결 해제됨’</b> + <b>종료 URL</b> 루틴을 하나 더 만듭니다.</li>
+      <li>처음 한 번은 브라우저에서 이 앱을 열어 <b>위치 권한 허용</b>을 눌러 둡니다.</li>
+    </ol>
+    <div class="note-box"><b style="color:var(--text)">처음 한 번</b><br>지금 이 주소를 Chrome(또는 삼성 인터넷)으로 열고, 오른쪽 위 ⋮ → <b>홈 화면에 추가</b>를 눌러 두세요. 이후에는 홈 아이콘으로 실행하면 됩니다. 브라우저마다 기록이 따로 저장되니 항상 같은 브라우저로 여세요.</div>
+    <div class="note-box">이 주소는 https라서 루틴의 ‘웹사이트 열기’가 그대로 동작합니다. 루틴도 같은 브라우저로 열려야 방금 기록한 계기판 값이 이어집니다.</div>
+    <div class="set-section" style="margin-top:4px">복사할 URL</div>
+    ${rows.map(u => `<div class="url-row"><code>${esc(u[1])}</code><button onclick="App.copyText(decodeURIComponent('${encodeURIComponent(u[1])}'))">복사</button></div>`).join('')}
+    <p class="small-muted" style="margin-top:10px">같은 주소를 홈 화면에 추가해 두면 앱처럼 한 번에 열 수 있습니다. URL의 car 값(car1·car2)만 바꾸면 다른 차량으로 연결됩니다.</p>
+    <div class="btn-row one"><button class="btn ghost sm" onclick="App.closeSheet()">닫기</button></div>
+  `);
+}
+function copyText(text){
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(() => toast('복사했습니다'), () => fallbackCopy(text));
+  } else fallbackCopy(text);
+}
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); toast('복사했습니다'); } catch (e) { toast('복사하지 못했습니다. 길게 눌러 복사해 주세요'); }
+  ta.remove();
+}
+
+/* ---------- url params ---------- */
+function normalizeCarKey(raw){
+  if (!raw) return null;
+  const s = String(raw).trim().toLowerCase();
+  if (S.vehicles[s]) return s;
+  const m = s.match(/^(?:car|차량)?\s*-?\s*([12])$/);
+  if (m) { const k = 'car' + m[1]; if (S.vehicles[k]) return k; }
+  const digits = s.replace(/\D/g, '');
+  if (digits) {
+    const tail = digits.slice(-4);
+    const hit = Object.keys(S.vehicles).find(k => String(S.vehicles[k].plate || '').replace(/\D/g, '').includes(tail));
+    if (hit) return hit;
+  }
+  return null;
+}
+function handleQuery(){
+  let q;
+  try { q = new URLSearchParams(location.search); } catch (e) { return; }
+  const carRaw = q.get('car');
+  const action = (q.get('action') || '').toLowerCase();
+  if (!carRaw && !action) return;
+  if (carRaw) {
+    const key = normalizeCarKey(carRaw);
+    if (key) S.ui.car = key;
+    else toast('차량을 찾지 못했습니다: ' + carRaw);
+  }
+  saveState();
+  render();
+  if (action === 'start') {
+    setTimeout(() => {
+      if (S.active) { toast(S.active.car === S.ui.car ? '이미 주행 중입니다' : '다른 차량이 주행 중입니다'); switchView('dash'); }
+      else openStartSheet();
+    }, 300);
+  } else if (action === 'stop') {
+    setTimeout(() => {
+      switchView('dash');
+      if (S.active && S.active.car !== S.ui.car) {
+        const other = S.vehicles[S.active.car];
+        toast(`${carLabel(S.active.car)}가 주행 중입니다`);
+        S.ui.car = S.active.car;
+        saveState();
+        render();
+        openStopSheet();
+        return;
+      }
+      openStopSheet();
+    }, 300);
+  }
+  try { history.replaceState(null, '', baseUrl()); } catch (e) {}
+}
+
+/* ---------- boot ---------- */
+S = loadState();
+applyTheme();
+render();
+if (S.active && S.active.car === S.ui.car) {
+  startWatch();
+  requestWakeLock();
+}
+setInterval(() => { if (S.active) updateLive(); }, 1000);
+window.addEventListener('pagehide', () => { if (S) saveState(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S) saveState(); });
+if (window.matchMedia) {
+  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.settings.theme === 'system') applyTheme(); }); } catch (e) {}
+}
+setTimeout(handleQuery, 60);
+
+/* ---------- public surface ---------- */
+window.App = {
+  switchView, pickCar, shiftMonth, setMonth,
+  openRoutine, copyText, closeSheet, overlayClick, confirmAnswer:(v) => { const r = confirmResolve; confirmResolve = null; closeSheet(); if (r) r(v); },
+  editOdo, saveOdo,
+  openStartSheet, beginTrip,
+  openStopSheet, calcStop, setPurpose, saveStop, cancelActive,
+  openManual, calcManual, saveManual,
+  editTrip, setEditPurpose, calcEdit, saveTrip, deleteTrip,
+  openCorrect, correctPreview, applyCorrect,
+  openExport, exportXlsx, exportCsv, printForm,
+  backupJson, triggerRestore, onRestoreFile, resetAll,
+  setVehicle, setCompany, setTheme,
+  close: closeSheet
+};
+</script>
+</body>
+</html>
