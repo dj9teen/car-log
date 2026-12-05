@@ -2362,7 +2362,7 @@ function quickPurpose(id, kind){
   render();
   renderAutoBanner();
   syncNow();
-  toast('운행목적을 ' + (t.tag || purposeOf(t.purpose).label) + '(으)로 저장했습니다');
+  toast('운행목적 저장 · ' + (t.tag || purposeOf(t.purpose).label));
 }
 function applyQuickDistance(id){
   const t = tripById(id);

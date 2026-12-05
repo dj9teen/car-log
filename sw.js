@@ -2,7 +2,7 @@
    — 지하주차장처럼 신호가 약해도 마지막으로 받은 화면을 바로 연다.
    — 화면을 열 때는 네트워크를 먼저 확인해 새 버전을 바로 받고,
      신호가 없거나 늦으면 저장해 둔 화면을 바로 연다. */
-const VERSION = 'car-log-v1.2.2';
+const VERSION = 'car-log-v1.2.3';
 const CACHE = VERSION;
 const CORE = ['./', './index.html'];
 const NET_TIMEOUT = 3500;
