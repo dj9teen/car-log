@@ -1,7 +1,7 @@
 /* 운행기록부 오프라인 캐시 (Service Worker)
    — 지하주차장처럼 신호가 약해도 마지막으로 받은 화면을 바로 연다.
    — 화면은 캐시를 먼저 보여 주고, 뒤에서 새 버전을 받아 다음 실행에 반영한다. */
-const VERSION = 'car-log-v1.1.0';
+const VERSION = 'car-log-v1.2.0';
 const CACHE = VERSION;
 const CORE = ['./', './index.html'];
 
