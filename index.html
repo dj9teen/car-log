@@ -652,6 +652,7 @@ function render(){
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === v));
   const bc = $('#brandCompany');
   if (bc) bc.textContent = S.settings.company || '업무용승용차';
+  renderAutoBanner();
 }
 
 function monthNavHtml(){
@@ -667,7 +668,7 @@ function tripItemHtml(t){
   const p = purposeOf(t.purpose);
   const d = distOf(t);
   const timeTxt = t.timeUnknown ? '시간 미기록' : `${timeOf(t.start)} → ${timeOf(t.end)}`;
-  const noteTxt = t.note || (t.purpose === 'none' ? '메모 없음' : p.label);
+  const noteTxt = (t.note || (t.purpose === 'none' ? '메모 없음' : p.label)) + (t.tag ? ' · ' + t.tag : '');
   return `<button class="trip" onclick="App.editTrip('${t.id}')">
     <div class="trip-main">
       <div class="trip-line1"><span class="trip-time">${timeTxt}</span><span class="chip ${p.cls}">${p.label}</span></div>
@@ -2111,7 +2112,11 @@ function dismissAutoBanner(){
 function renderAutoBanner(){
   const el = $('#autoBanner');
   if (!el) return;
+  if ((AUTO.mode === 'start' || AUTO.mode === 'active') && !S.active) AUTO.mode = null;
   if (!AUTO.mode) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  /* 거리입력 중에 다시 그리면 입력값이 날아가므로 건드리지 않는다 */
+  const ae = document.activeElement;
+  if (AUTO.mode === 'stop' && ae && ae.id === 'abDist' && el.contains(ae)) return;
   const plate = esc(plateShort());
   const sync = syncLineText();
   let html = '';
@@ -2366,7 +2371,7 @@ function applyQuickDistance(id){
   const km = num(el.value);
   if (km == null || km < 0) { toast('주행거리를 확인해 주세요'); return; }
   applyDistance(t, km, false);
-  toast('주행거리를 ' + fmtKm(km) + ' km로 저장했습니다');
+  toast('주행거리를 ' + fmtKm(distOf(t)) + ' km로 저장했습니다');
 }
 
 /* ---------- url params ----------
