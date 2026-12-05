@@ -2015,7 +2015,7 @@ function syncNow(){
   const sent = {};
   q.forEach(r => { sent[r.id] = JSON.stringify(r); });
   updateSyncLine();
-  postHook(hook, { app: 'car-log', car: '260거9885', version: APP_VERSION, records: q })
+  postHook(hook, { app: 'car-log', version: APP_VERSION, records: q })
     .then(res => {
       syncing = false;
       if (res && res.ok) {
