@@ -6,6 +6,12 @@
 <meta name="theme-color" content="#080a0e">
 <meta name="mobile-web-app-capable" content="yes">
 <title>운행기록부 · 업무용승용차</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./carlog-icon-192.png">
+<link rel="apple-touch-icon" href="./carlog-icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="운행기록부">
 <style>
 :root{
   --bg:#080a0e; --surface:#11151c; --surface-2:#171d26; --surface-3:#1e2530;
@@ -320,9 +326,12 @@ html[data-theme="light"] .ab-x{background:rgba(17,23,36,.05)}
         <div class="brand-sub" id="brandCompany">업무용승용차</div>
       </div>
     </div>
-    <button class="icon-btn" onclick="App.openRoutine()" aria-label="차량 루틴 설정 방법">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v.01M12 13c0-2 2.2-2.1 2.2-4A2.2 2.2 0 0 0 12 6.8 2.3 2.3 0 0 0 9.8 9"/></svg>
-    </button>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <a href="./parking.html" class="icon-btn" aria-label="내 주차 위치" title="내 주차 위치" style="font-size:15px;text-decoration:none;">🅿️</a>
+      <button class="icon-btn" onclick="App.openRoutine()" aria-label="차량 루틴 설정 방법">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v.01M12 13c0-2 2.2-2.1 2.2-4A2.2 2.2 0 0 0 12 6.8 2.3 2.3 0 0 0 9.8 9"/></svg>
+      </button>
+    </div>
   </header>
   <main>
     <section id="view-dash" class="view"></section>
