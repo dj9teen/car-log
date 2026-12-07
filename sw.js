@@ -2,7 +2,7 @@
    — 지하주차장처럼 신호가 약해도 마지막으로 받은 화면을 바로 연다.
    — 화면을 열 때는 네트워크를 먼저 확인해 새 버전을 바로 받고,
      신호가 없거나 늦으면 그 화면(parking.html / index.html)의 저장본을 바로 연다. */
-const VERSION = 'car-log-v1.2.4';
+const VERSION = 'car-log-v1.2.5';
 const CACHE = VERSION;
 const CORE = ['./', './index.html', './parking.html', './parking-manifest.json',
   './parking-icon-192.png', './parking-icon-512.png'];
