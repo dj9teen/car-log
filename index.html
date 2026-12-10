@@ -1018,11 +1018,12 @@ function onPos(p){
   const acc = p.coords.accuracy || 999;
   const pt = { lat:p.coords.latitude, lon:p.coords.longitude, t:p.timestamp, acc:acc };
   a.geo = { status:'ok', accuracy:Math.round(acc), at:Date.now() };
+  if (!a.startPos) a.startPos = pt;
   if (a.lastPoint) {
     const dt = (pt.t - a.lastPoint.t) / 1000;
     const d = haversine(a.lastPoint, pt);
     const kmh = dt > 0 ? d / dt * 3600 : 0;
-    if (pt.acc <= 60 && a.lastPoint.acc <= 60 && dt >= 0.8 && kmh < 200 && d >= 0.003 && d < 5) {
+    if (pt.acc <= 80 && a.lastPoint.acc <= 80 && dt >= 0.8 && kmh < 180 && d >= 0.003 && d < 200) {
       a.gpsKm = (a.gpsKm || 0) + d;
     }
   }
@@ -1059,8 +1060,11 @@ function updateLive(){
 }
 function requestWakeLock(){
   try {
-    if ('wakeLock' in navigator && !wakeLock) {
-      navigator.wakeLock.request('screen').then(w => { wakeLock = w; }).catch(() => {});
+    if ('wakeLock' in navigator && !wakeLock && !document.hidden) {
+      navigator.wakeLock.request('screen').then(w => {
+        wakeLock = w;
+        w.addEventListener('release', () => { if (wakeLock === w) wakeLock = null; });
+      }).catch(() => {});
     }
   } catch (e) {}
 }
@@ -2435,7 +2439,23 @@ if (S.active && S.active.car === S.ui.car) {
 }
 setInterval(() => { if (S.active) updateLive(); }, 1000);
 window.addEventListener('pagehide', () => { if (S) saveState(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && S) saveState(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (S) saveState();
+    return;
+  }
+  if (S && S.active && S.active.car === S.ui.car) {
+    updateLive();
+    requestWakeLock();
+    startWatch();
+    if (navigator.geolocation) {
+      try {
+        navigator.geolocation.getCurrentPosition(onPos, () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 6000 });
+      } catch (e) {}
+    }
+  }
+  if (pendingList().length) syncNow();
+});
 if (window.matchMedia) {
   try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.settings.theme === 'system') applyTheme(); }); } catch (e) {}
 }
