@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="층수·기둥·메모·사진으로 내 주차 위치를 저장해 두는 앱">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./parking-icon-192.png">
+<link rel="apple-touch-icon" href="./parking-icon-192.png">
+<meta name="theme-color" content="#0F172A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="주차위치">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>내 주차 위치</title>
+<style>
+  :root {
+    --bg: #F3F5F8;
+    --surface: #FFFFFF;
+    --surface-2: #E9EEF5;
+    --text: #0F172A;
+    --text-muted: #64748B;
+    --border: #DCE3EC;
+    --p-blue: #1D4ED8;
+    --p-blue-soft: rgba(29, 78, 216, 0.10);
+    --p-blue-strong: #1E40AF;
+    --parked-green: #059669;
+    --parked-green-soft: rgba(5, 150, 105, 0.12);
+    --danger: #DC2626;
+    --danger-soft: rgba(220, 38, 38, 0.10);
+    --hero-bg: linear-gradient(145deg, #0F172A 0%, #1E293B 100%);
+    --hero-text: #F8FAFC;
+    --hero-muted: #94A3B8;
+    --shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0B1120;
+      --surface: #131C31;
+      --surface-2: #1C2742;
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --border: #253352;
+      --p-blue: #3B82F6;
+      --p-blue-soft: rgba(59, 130, 246, 0.16);
+      --p-blue-strong: #60A5FA;
+      --parked-green: #10B981;
+      --parked-green-soft: rgba(16, 185, 129, 0.16);
+      --danger: #F87171;
+      --danger-soft: rgba(248, 113, 113, 0.16);
+      --hero-bg: linear-gradient(145deg, #16223B 0%, #0F172A 100%);
+      --hero-text: #F8FAFC;
+      --hero-muted: #94A3B8;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.45;
+    padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .wrap {
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  @media (min-width: 720px) {
+    .grid-two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+  }
+  @media (max-width: 719px) {
+    .grid-two {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+  }
+
+  /* Hero Signboard */
+  .hero {
+    background: var(--hero-bg);
+    color: var(--hero-text);
+    border-radius: 20px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .p-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--hero-muted);
+  }
+
+  .p-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: #2563EB;
+    color: #fff;
+    font-family: 'Barlow Condensed', 'Pretendard', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+  }
+
+  .status-pill {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.2);
+    color: #34D399;
+  }
+
+  .status-pill.empty {
+    background: rgba(148, 163, 184, 0.18);
+    color: #CBD5E1;
+  }
+
+  .hero-main {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .floor-display {
+    font-family: 'Do Hyeon', 'Barlow Condensed', 'Pretendard', sans-serif;
+    font-size: 56px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+  }
+
+  .floor-display.empty {
+    font-family: 'Pretendard', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: #CBD5E1;
+    padding: 10px 0;
+  }
+
+  .zone-display {
+    display: inline-block;
+    margin-left: 10px;
+    font-family: 'JetBrains Mono', 'Pretendard', sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    color: #60A5FA;
+    vertical-align: baseline;
+  }
+
+  .hero-meta {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    font-size: 13px;
+    color: var(--hero-muted);
+  }
+
+  .hero-meta span strong {
+    color: #E2E8F0;
+    font-weight: 600;
+  }
+
+  .hero-actions {
+    margin-top: 14px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .btn-clear {
+    background: rgba(255, 255, 255, 0.12);
+    color: #F8FAFC;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .btn-clear.confirming {
+    background: #DC2626;
+    border-color: #DC2626;
+    color: #FFFFFF;
+  }
+
+  .btn-cancel-clear {
+    background: transparent;
+    color: #CBD5E1;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .photo-preview {
+    margin-top: 12px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    max-height: 220px;
+    position: relative;
+  }
+
+  .photo-preview img {
+    width: 100%;
+    max-height: 220px;
+    object-fit: cover;
+    display: block;
+  }
+
+  .photo-remove {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .saved-toast {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--parked-green);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .saved-toast.show { opacity: 1; }
+
+  /* Floor Grid */
+  .floor-section-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+    margin: 2px 0 6px;
+  }
+
+  .floor-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .floor-btn {
+    appearance: none;
+    border: 1.5px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 13px 4px;
+    font-family: 'Barlow Condensed', 'Pretendard', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .floor-btn:active { transform: scale(0.96); }
+
+  .floor-btn.active {
+    background: var(--p-blue);
+    border-color: var(--p-blue);
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+  }
+
+  .custom-floor-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1.5px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+  }
+
+  .input:focus {
+    border-color: var(--p-blue);
+    background: var(--surface);
+  }
+
+  .btn-primary {
+    flex-shrink: 0;
+    padding: 10px 16px;
+    border-radius: 11px;
+    border: none;
+    background: var(--p-blue);
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  /* Car & Quick Chips */
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 10px;
+  }
+
+  .chip {
+    border: 1.5px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .chip.active {
+    background: var(--p-blue-soft);
+    border-color: var(--p-blue);
+    color: var(--p-blue-strong);
+  }
+
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .field-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  /* Photo Upload Button */
+  .photo-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 11px;
+    border-radius: 12px;
+    border: 1.5px dashed var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .photo-btn input { display: none; }
+
+  /* History */
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .history-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    cursor: pointer;
+    border: none;
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+    color: var(--text);
+  }
+
+  .history-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .history-floor {
+    font-family: 'Barlow Condensed', 'Pretendard', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    background: var(--p-blue-soft);
+    color: var(--p-blue-strong);
+    padding: 3px 9px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .history-detail {
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .history-time {
+    font-size: 12px;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .ask-link {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--p-blue-strong);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 13px;
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+  }
+
+  .foot-hint {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+    padding: 2px 6px 0;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero" aria-live="polite">
+    <div class="hero-top">
+      <div class="p-badge"><span class="p-icon">P</span> 현재 주차 위치</div>
+      <div id="statusPill" class="status-pill empty">미등록</div>
+    </div>
+
+    <div class="hero-main">
+      <div>
+        <span id="floorDisplay" class="floor-display empty">아래에서 층수를 눌러 주세요</span>
+        <span id="zoneDisplay" class="zone-display" style="display:none"></span>
+      </div>
+    </div>
+
+    <div id="heroMeta" class="hero-meta" style="display:none"></div>
+
+    <div id="heroActions" class="hero-actions" style="display:none">
+      <button id="clearBtn" class="btn-clear" type="button">출차 완료 (초기화)</button>
+      <button id="cancelClearBtn" class="btn-cancel-clear" type="button" style="display:none">취소</button>
+    </div>
+
+    <div id="photoPreview" class="photo-preview" style="display:none">
+      <img id="photoImg" alt="주차 위치 사진">
+      <button id="removePhotoBtn" class="photo-remove" type="button">사진 지우기</button>
+    </div>
+  </section>
+
+  <div class="grid-two">
+    <section class="card">
+      <h2 class="card-title">
+        <span>층수 선택 (누르면 바로 저장)</span>
+        <span id="toastFloor" class="saved-toast">저장됨</span>
+      </h2>
+
+      <div class="floor-section-label">지하 (BASEMENT)</div>
+      <div class="floor-grid" id="basementGrid">
+        <button class="floor-btn" type="button" data-floor="B1">B1</button>
+        <button class="floor-btn" type="button" data-floor="B2">B2</button>
+        <button class="floor-btn" type="button" data-floor="B3">B3</button>
+        <button class="floor-btn" type="button" data-floor="B4">B4</button>
+        <button class="floor-btn" type="button" data-floor="B5">B5</button>
+      </div>
+
+      <div class="floor-section-label">지상 (GROUND / ROOF)</div>
+      <div class="floor-grid" id="groundGrid">
+        <button class="floor-btn" type="button" data-floor="1F">1F</button>
+        <button class="floor-btn" type="button" data-floor="2F">2F</button>
+        <button class="floor-btn" type="button" data-floor="3F">3F</button>
+        <button class="floor-btn" type="button" data-floor="4F">4F</button>
+        <button class="floor-btn" type="button" data-floor="5F">5F</button>
+      </div>
+
+      <div class="custom-floor-row">
+        <input id="customFloorInput" class="input" type="text" placeholder="직접 입력 (예: B6, 6F, 옥상)" maxlength="12">
+        <button id="customFloorBtn" class="btn-primary" type="button">저장</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">
+        <span>세부 위치 · 차량</span>
+        <span id="toastDetail" class="saved-toast">저장됨</span>
+      </h2>
+
+      <div class="field-group">
+        <div>
+          <label class="field-label" for="zoneInput">기둥 / 구역 번호 (선택 · 차량 9885 기본)</label>
+          <input id="zoneInput" class="input" type="text" placeholder="예: C-14, A3, 가12" maxlength="20">
+        </div>
+
+        <div>
+          <label class="field-label" for="memoInput">위치 메모 (선택)</label>
+          <div class="chip-row" id="memoChips">
+            <button class="chip" type="button" data-memo="엘리베이터 앞">엘리베이터 앞</button>
+            <button class="chip" type="button" data-memo="출구 근처">출구 근처</button>
+            <button class="chip" type="button" data-memo="충전기 옆">충전기 옆</button>
+          </div>
+          <input id="memoInput" class="input" type="text" placeholder="예: 마트 입구 옆, 벽면 기둥" maxlength="40">
+        </div>
+
+        <label class="photo-btn">
+          <span>📷 기둥 사진 찍기 / 올리기</span>
+          <input id="photoInput" type="file" accept="image/*" capture="environment">
+        </label>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="historyCard" style="display:none">
+    <h2 class="card-title"><span>최근 주차 기록 (누르면 다시 적용)</span></h2>
+    <div id="historyList" class="history-list"></div>
+  </section>
+
+  <p class="foot-hint">기록은 이 브라우저에만 저장됩니다 · 홈 화면에 추가하면 앱처럼 열립니다</p>
+</div>
+
+<script>
+(function () {
+  var K_FLOOR = "parking_floor";
+  var K_ZONE = "parking_zone";
+  var K_MEMO = "parking_memo";
+  var K_CAR = "parking_car";
+  var K_TIME = "parking_saved_at";
+  var K_PHOTO = "parking_photo";
+  var K_HIST = "parking_history";
+
+  var floorDisplay = document.getElementById("floorDisplay");
+  var zoneDisplay = document.getElementById("zoneDisplay");
+  var statusPill = document.getElementById("statusPill");
+  var heroMeta = document.getElementById("heroMeta");
+  var heroActions = document.getElementById("heroActions");
+  var clearBtn = document.getElementById("clearBtn");
+  var cancelClearBtn = document.getElementById("cancelClearBtn");
+  var photoPreview = document.getElementById("photoPreview");
+  var photoImg = document.getElementById("photoImg");
+  var removePhotoBtn = document.getElementById("removePhotoBtn");
+  var customFloorInput = document.getElementById("customFloorInput");
+  var customFloorBtn = document.getElementById("customFloorBtn");
+  var zoneInput = document.getElementById("zoneInput");
+  var memoInput = document.getElementById("memoInput");
+  var photoInput = document.getElementById("photoInput");
+  var historyCard = document.getElementById("historyCard");
+  var historyList = document.getElementById("historyList");
+  var toastFloor = document.getElementById("toastFloor");
+  var toastDetail = document.getElementById("toastDetail");
+
+  var clearConfirming = false;
+
+  function showToast(el) {
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.remove("show"); }, 1400);
+  }
+
+  function formatTime(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    var days = ["일", "월", "화", "수", "목", "금", "토"];
+    var mm = d.getMonth() + 1;
+    var dd = d.getDate();
+    var day = days[d.getDay()];
+    var hh = String(d.getHours()).padStart(2, "0");
+    var mi = String(d.getMinutes()).padStart(2, "0");
+    return mm + "/" + dd + "(" + day + ") " + hh + ":" + mi;
+  }
+
+  function formatElapsed(iso) {
+    if (!iso) return "";
+    var diff = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+    if (diff < 1) return "방금 전";
+    if (diff < 60) return diff + "분 경과";
+    var h = Math.floor(diff / 60);
+    var m = diff % 60;
+    return h + "시간 " + (m > 0 ? m + "분 " : "") + "경과";
+  }
+
+  function getHistory() {
+    try {
+      var raw = localStorage.getItem(K_HIST);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function pushHistory(floor, zone, memo, car, savedAt) {
+    if (!floor) return;
+    var arr = getHistory();
+    var item = { floor: floor, zone: zone || "", memo: memo || "", car: car || "", savedAt: savedAt };
+    if (arr.length > 0 && arr[0].floor === item.floor && arr[0].zone === item.zone && arr[0].memo === item.memo && arr[0].car === item.car) {
+      arr[0].savedAt = savedAt;
+    } else {
+      arr.unshift(item);
+      arr = arr.slice(0, 5);
+    }
+    localStorage.setItem(K_HIST, JSON.stringify(arr));
+  }
+
+  function render() {
+    var floor = localStorage.getItem(K_FLOOR) || "";
+    var zone = localStorage.getItem(K_ZONE) || "";
+    var memo = localStorage.getItem(K_MEMO) || "";
+    var car = localStorage.getItem(K_CAR) || "9885";
+    var savedAt = localStorage.getItem(K_TIME) || "";
+    var photo = localStorage.getItem(K_PHOTO) || "";
+
+    if (floor) {
+      floorDisplay.textContent = floor;
+      floorDisplay.classList.remove("empty");
+      statusPill.textContent = "주차 중";
+      statusPill.classList.remove("empty");
+      heroActions.style.display = "flex";
+    } else {
+      floorDisplay.textContent = "아래에서 층수를 눌러 주세요";
+      floorDisplay.classList.add("empty");
+      statusPill.textContent = "미등록";
+      statusPill.classList.add("empty");
+      heroActions.style.display = "none";
+    }
+
+    if (floor && zone) {
+      zoneDisplay.textContent = zone;
+      zoneDisplay.style.display = "inline-block";
+    } else {
+      zoneDisplay.style.display = "none";
+    }
+
+    var metas = [];
+    if (car) metas.push("<span>차량 <strong>" + escapeHtml(car) + "</strong></span>");
+    if (memo) metas.push("<span>메모 <strong>" + escapeHtml(memo) + "</strong></span>");
+    if (savedAt) metas.push("<span>저장 <strong>" + formatTime(savedAt) + "</strong> · " + formatElapsed(savedAt) + "</span>");
+
+    if (metas.length > 0 && floor) {
+      heroMeta.innerHTML = metas.join("");
+      heroMeta.style.display = "flex";
+    } else {
+      heroMeta.style.display = "none";
+    }
+
+    if (photo && floor) {
+      photoImg.src = photo;
+      photoPreview.style.display = "block";
+    } else {
+      photoPreview.style.display = "none";
+    }
+
+    // Active floor buttons
+    document.querySelectorAll(".floor-btn").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-floor") === floor);
+    });
+
+    // Active memo chips
+    document.querySelectorAll("#memoChips .chip").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-memo") === memo);
+    });
+
+    if (document.activeElement !== zoneInput) zoneInput.value = zone;
+    if (document.activeElement !== memoInput) memoInput.value = memo;
+
+    // History
+    var hist = getHistory();
+    if (hist.length > 0) {
+      historyCard.style.display = "block";
+      historyList.innerHTML = hist.map(function (h, idx) {
+        var desc = [h.zone, h.memo, h.car].filter(Boolean).join(" · ") || "층수만 저장";
+        return '<button class="history-item" type="button" data-idx="' + idx + '">' +
+          '<div class="history-left"><span class="history-floor">' + escapeHtml(h.floor) + '</span>' +
+          '<span class="history-detail">' + escapeHtml(desc) + '</span></div>' +
+          '<span class="history-time">' + formatTime(h.savedAt) + '</span></button>';
+      }).join("");
+    } else {
+      historyCard.style.display = "none";
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function saveFloor(floor) {
+    floor = String(floor || "").trim().toUpperCase();
+    if (!floor) return;
+    var now = new Date().toISOString();
+    localStorage.setItem(K_FLOOR, floor);
+    localStorage.setItem(K_CAR, "9885");
+    localStorage.setItem(K_TIME, now);
+    pushHistory(floor, localStorage.getItem(K_ZONE) || "", localStorage.getItem(K_MEMO) || "", "9885", now);
+    resetClearState();
+    render();
+    showToast(toastFloor);
+  }
+
+  function resetClearState() {
+    clearConfirming = false;
+    clearBtn.textContent = "출차 완료 (초기화)";
+    clearBtn.classList.remove("confirming");
+    cancelClearBtn.style.display = "none";
+  }
+
+  document.querySelectorAll(".floor-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      saveFloor(btn.getAttribute("data-floor"));
+    });
+  });
+
+  customFloorBtn.addEventListener("click", function () {
+    saveFloor(customFloorInput.value);
+    customFloorInput.value = "";
+  });
+
+  customFloorInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      saveFloor(customFloorInput.value);
+      customFloorInput.value = "";
+    }
+  });
+
+  document.querySelectorAll("#memoChips .chip").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var val = btn.getAttribute("data-memo");
+      var cur = localStorage.getItem(K_MEMO) || "";
+      if (cur === val) {
+        localStorage.removeItem(K_MEMO);
+        memoInput.value = "";
+      } else {
+        localStorage.setItem(K_MEMO, val);
+        memoInput.value = val;
+      }
+      render();
+      showToast(toastDetail);
+    });
+  });
+
+  zoneInput.addEventListener("input", function () {
+    var v = zoneInput.value.trim();
+    if (v) localStorage.setItem(K_ZONE, v);
+    else localStorage.removeItem(K_ZONE);
+    render();
+    showToast(toastDetail);
+  });
+
+  memoInput.addEventListener("input", function () {
+    var v = memoInput.value.trim();
+    if (v) localStorage.setItem(K_MEMO, v);
+    else localStorage.removeItem(K_MEMO);
+    render();
+    showToast(toastDetail);
+  });
+
+  photoInput.addEventListener("change", function () {
+    var file = photoInput.files && photoInput.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      var img = new Image();
+      img.onload = function () {
+        var maxW = 800;
+        var scale = img.width > maxW ? maxW / img.width : 1;
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        var ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        var dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+        localStorage.setItem(K_PHOTO, dataUrl);
+        if (!localStorage.getItem(K_TIME)) {
+          localStorage.setItem(K_TIME, new Date().toISOString());
+        }
+        render();
+        showToast(toastDetail);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  removePhotoBtn.addEventListener("click", function () {
+    localStorage.removeItem(K_PHOTO);
+    photoInput.value = "";
+    render();
+  });
+
+  clearBtn.addEventListener("click", function () {
+    if (!clearConfirming) {
+      clearConfirming = true;
+      clearBtn.textContent = "정말 출차 완료할까요?";
+      clearBtn.classList.add("confirming");
+      cancelClearBtn.style.display = "inline-block";
+      return;
+    }
+    localStorage.removeItem(K_FLOOR);
+    localStorage.removeItem(K_ZONE);
+    localStorage.removeItem(K_MEMO);
+    localStorage.removeItem(K_TIME);
+    localStorage.removeItem(K_PHOTO);
+    zoneInput.value = "";
+    memoInput.value = "";
+    photoInput.value = "";
+    resetClearState();
+    render();
+  });
+
+  cancelClearBtn.addEventListener("click", resetClearState);
+
+  historyList.addEventListener("click", function (e) {
+    var btn = e.target.closest(".history-item");
+    if (!btn) return;
+    var idx = Number(btn.getAttribute("data-idx"));
+    var hist = getHistory();
+    var h = hist[idx];
+    if (!h) return;
+    var now = new Date().toISOString();
+    localStorage.setItem(K_FLOOR, h.floor);
+    if (h.zone) localStorage.setItem(K_ZONE, h.zone); else localStorage.removeItem(K_ZONE);
+    if (h.memo) localStorage.setItem(K_MEMO, h.memo); else localStorage.removeItem(K_MEMO);
+    if (h.car) localStorage.setItem(K_CAR, h.car);
+    localStorage.setItem(K_TIME, now);
+    pushHistory(h.floor, h.zone, h.memo, h.car, now);
+    render();
+    showToast(toastFloor);
+  });
+
+  render();
+  setInterval(function () {
+    if (localStorage.getItem(K_FLOOR) && localStorage.getItem(K_TIME)) {
+      render();
+    }
+  }, 60000);
+})();
+</script>
+<script>
+/* 홈 화면 앱(PWA) 오프라인 캐시 — 주차 위치 전용 sw.js */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
