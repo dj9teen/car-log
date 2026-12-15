@@ -1,6 +1,6 @@
 /* 운행기록부 전용 오프라인 캐시 (Service Worker)
    — 주차 위치 앱(/car-log/parking/)과 완전히 분리된 캐시와 범위를 사용합니다. */
-const VERSION = 'car-log-v1.3.0';
+const VERSION = 'car-log-v1.3.1';
 const CACHE = VERSION;
 const CORE = ['./', './index.html', './manifest.json', './carlog-icon-192.png', './carlog-icon-512.png'];
 const NET_TIMEOUT = 3500;
@@ -24,7 +24,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k.startsWith('car-log-') && k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => (k.startsWith('car-log-') || k.startsWith('parking-')) && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
