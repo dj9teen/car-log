@@ -1,6 +1,10 @@
 /* 운행기록부 전용 오프라인 캐시 (Service Worker)
-   — 주차 위치 앱(/car-log/parking/)과 완전히 분리된 캐시와 범위를 사용합니다. */
-const VERSION = 'car-log-v1.3.1';
+   — 주차 위치 앱은 별도 저장소·별도 범위(https://dj9teen.github.io/parking/)의 독립 앱입니다.
+   이 워커는 /car-log/ 범위만 다루며, 주차 앱의 캐시(parking-v1.1.0)는 건드리지 않습니다. */
+const VERSION = 'car-log-v1.3.2';
+/* 예전에 이 저장소 안(/car-log/parking/)에 있던 주차 앱이 남긴 캐시만 한 번 정리합니다.
+   새 주차 앱(별도 저장소 /parking/)의 캐시 parking-v1.1.0 은 지우지 않습니다. */
+const LEGACY_CACHES = ['parking-v1.0.0'];
 const CACHE = VERSION;
 const CORE = ['./', './index.html', './manifest.json', './carlog-icon-192.png', './carlog-icon-512.png'];
 const NET_TIMEOUT = 3500;
@@ -24,7 +28,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => (k.startsWith('car-log-') || k.startsWith('parking-')) && k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && (k.startsWith('car-log-') || LEGACY_CACHES.indexOf(k) !== -1)).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -36,7 +40,6 @@ self.addEventListener('fetch', event => {
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('/sw.js')) return;
-  if (url.pathname.startsWith('/car-log/parking')) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
