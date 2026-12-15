@@ -566,6 +566,7 @@ function saveState(target){
   try {
     localStorage.setItem(KEY, JSON.stringify(st));
     lastErrorNotice = false;
+    if (syncChannel) { try { syncChannel.postMessage({ type: 'state', ts: Date.now() }); } catch (e) {} }
   } catch (e) {
     if (!lastErrorNotice) { lastErrorNotice = true; setTimeout(() => toast('저장 공간을 사용할 수 없습니다. 백업 파일을 만들어 주세요.'), 400); }
   }
@@ -1022,7 +1023,7 @@ function onPos(p){
     const dt = (pt.t - a.lastPoint.t) / 1000;
     const d = haversine(a.lastPoint, pt);
     const kmh = dt > 0 ? d / dt * 3600 : 0;
-    if (pt.acc <= 80 && a.lastPoint.acc <= 80 && dt >= 0.8 && kmh < 180 && d >= 0.003 && d < 200) {
+    if (pt.acc <= 150 && a.lastPoint.acc <= 150 && dt >= 0.8 && kmh < 180 && d >= 0.003 && d < 200) {
       a.gpsKm = (a.gpsKm || 0) + d;
     }
   }
@@ -2340,7 +2341,7 @@ function refineStopDistance(trip, a){
       if (!(est >= 0.5)) return;
       if (Math.abs(est - distOf(t2)) < 0.5) return;
       applyDistance(t2, est, true);
-    }, () => {}, { enableHighAccuracy: true, timeout: 4000, maximumAge: 0 });
+    }, () => {}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 });
   } catch (e) {}
 }
 
@@ -2415,6 +2416,18 @@ function handleQuery(){
     }
   }
 
+  if (action === 'start' || action === 'stop') {
+    try {
+      const prev = JSON.parse(localStorage.getItem('carlog.lastAction') || 'null');
+      if (prev && prev.action === action && (Date.now() - prev.ts) < 5000) {
+        switchView('dash');
+        render();
+        return;
+      }
+      localStorage.setItem('carlog.lastAction', JSON.stringify({ action: action, ts: Date.now() }));
+    } catch (e) {}
+  }
+
   if (action === 'start') {
     autoStart();
   } else if (action === 'stop') {
@@ -2429,6 +2442,31 @@ function handleQuery(){
 }
 
 /* ---------- boot ---------- */
+let syncChannel = null;
+try { if ('BroadcastChannel' in window) syncChannel = new BroadcastChannel('car-log-sync'); } catch (e) {}
+function syncFromExternal(){
+  const next = loadState();
+  const hadActive = Boolean(S && S.active);
+  const hasActive = Boolean(next && next.active && next.active.car === next.ui.car);
+  S = next;
+  if (hadActive && !hasActive) {
+    stopWatch();
+    releaseWakeLock();
+  } else if (!hadActive && hasActive) {
+    startWatch();
+    requestWakeLock();
+  }
+  render();
+}
+window.addEventListener('storage', e => {
+  if (e && e.key === KEY) syncFromExternal();
+});
+if (syncChannel) {
+  syncChannel.addEventListener('message', e => {
+    if (e && e.data && e.data.type === 'state') syncFromExternal();
+  });
+}
+
 S = loadState();
 applyTheme();
 render();
