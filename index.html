@@ -2496,11 +2496,58 @@ document.addEventListener('visibilitychange', () => {
 if (window.matchMedia) {
   try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.settings.theme === 'system') applyTheme(); }); } catch (e) {}
 }
-/* 오프라인 지원 — 지하주차장처럼 신호가 약해도 저장된 화면을 바로 연다 */
+/* 오프라인 지원 — 지하주차장처럼 신호가 약해도 저장된 화면을 바로 연다
+   v1.3.4: 서비스워커 스크립트를 브라우저 캐시 없이 매번 새로 확인(updateViaCache:'none')하고,
+   등록 직후와 화면이 다시 보일 때마다 reg.update()로 새 버전을 받아온다.
+   새 워커가 잡히면(controllerchange) 운행 기록(localStorage)은 그대로 두고 화면만 한 번 새로 연다.
+   주행 중이거나 자동 시작·종료 처리 중이면 새로 열지 않고 다음에 열 때 반영한다. */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  });
+  (function(){
+    const SW_RELOAD_AT = 'carLogApp.swReloadAt'; /* sessionStorage(탭 단위)만 사용 — localStorage의 운행 기록은 읽지도 쓰지도 않는다 */
+    let reg = null, reloading = false;
+
+    const isBusy = () => {
+      try {
+        if (S && S.active) return true; /* 주행 기록 중 */
+        if (typeof AUTO !== 'undefined' && AUTO && AUTO.mode) return true; /* 자동 시작·종료·연결 처리 중 */
+      } catch (e) {}
+      return false;
+    };
+
+    const reloadOnce = () => {
+      if (reloading || isBusy()) return;
+      try {
+        const last = Number(sessionStorage.getItem(SW_RELOAD_AT) || 0);
+        if (Date.now() - last < 15000) { reloading = true; return; } /* 15초 안 중복 새로고침 금지 → 무한루프 차단 */
+        sessionStorage.setItem(SW_RELOAD_AT, String(Date.now()));
+      } catch (e) {}
+      reloading = true;
+      location.reload(); /* 새로고침 직전 저장은 기존 pagehide 핸들러가 그대로 처리한다 */
+    };
+
+    const checkUpdate = () => {
+      if (!reg) return;
+      try { const p = reg.update(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    };
+
+    window.addEventListener('load', () => {
+      const hadController = !!navigator.serviceWorker.controller; /* 첫 설치 때의 claim은 새로고침 대상이 아니다 */
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadOnce(); });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(r => {
+        reg = r;
+        const watchInstalling = () => {
+          const w = r.installing;
+          if (!w) return;
+          w.addEventListener('statechange', () => { if (w.state === 'activated' && hadController) reloadOnce(); });
+        };
+        watchInstalling();
+        r.addEventListener('updatefound', watchInstalling);
+        checkUpdate(); /* 등록 직후 즉시 최신 sw.js 확인 */
+      }).catch(() => {});
+      /* 앱을 백그라운드에서 다시 열었을 때도 업데이트 확인 */
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+    });
+  })();
 }
 setTimeout(handleQuery, 60);
 

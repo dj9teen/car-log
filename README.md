@@ -55,7 +55,7 @@ JSON 백업·복원은 그대로 있습니다(설정 → 데이터). 구글 시�
 
 - `index.html` — 운행기록부 앱 전체(단일 파일, 외부 라이브러리 없음)
 - `manifest.json`, `carlog-icon-192.png`, `carlog-icon-512.png` — 운행기록부 홈 화면 앱 설정
-- `sw.js` — 오프라인 캐시(운행기록부 전용, `car-log-v1.3.3`)
+- `sw.js` — 오프라인 캐시(운행기록부 전용, `car-log-v1.3.4`)
 - `.nojekyll` — GitHub Pages Jekyll 처리 생략
 
 ## 내 주차 위치 (별도 앱)
