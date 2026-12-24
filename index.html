@@ -536,9 +536,12 @@ function initialState(){
   return seeded;
 }
 
+let lastKnownRaw = '';
 function loadState(){
+  let raw = '';
   let s = null;
-  try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+  try { raw = localStorage.getItem(KEY) || ''; s = JSON.parse(raw || 'null'); } catch (e) { s = null; }
+  lastKnownRaw = raw;
   if (!s || !s.vehicles || !s.settings) {
     s = initialState();
     saveState(s);
@@ -564,13 +567,26 @@ function loadState(){
 function saveState(target){
   const st = target || S;
   try {
-    localStorage.setItem(KEY, JSON.stringify(st));
+    const raw = JSON.stringify(st);
+    localStorage.setItem(KEY, raw);
+    lastKnownRaw = raw;
     lastErrorNotice = false;
     if (syncChannel) { try { syncChannel.postMessage({ type: 'state', ts: Date.now() }); } catch (e) {} }
   } catch (e) {
     if (!lastErrorNotice) { lastErrorNotice = true; setTimeout(() => toast('저장 공간을 사용할 수 없습니다. 백업 파일을 만들어 주세요.'), 400); }
   }
   lastSaveAt = Date.now();
+}
+function safeFlushState(){
+  if (!S) return;
+  let cur = '';
+  try { cur = localStorage.getItem(KEY) || ''; } catch (e) { return; }
+  /* 다른 탭이 더 최신 데이터를 저장했으면 오래된 탭의 메모리로 덮어쓰지 않는다 */
+  if (cur && lastKnownRaw && cur !== lastKnownRaw) {
+    syncFromExternal();
+    return;
+  }
+  saveState();
 }
 function saveThrottled(){
   if (Date.now() - lastSaveAt > 8000) saveState();
@@ -882,8 +898,17 @@ function renderSettings(){
       <div class="stat-line"><span>양식</span><b>국세청 운행기록부 (카택스 호환)</b></div>
       <div class="stat-line"><span>오프라인</span><b>캐시로 열림</b></div>
       <div class="stat-line"><span>자동 백업</span><b>${hookUrl() ? '구글 시트 연결됨' : '연결 안 됨'}</b></div>
-      <div class="stat-line"><span>버전</span><b>1.2.0</b></div>
+      <div class="stat-line"><span>버전</span><b>1.3.5</b></div>
       <p class="small-muted" style="margin:12px 0 0">위치 권한은 주행 거리 보조 기록용입니다. 권한이 없어도 계기판 입력만으로 모든 기록과 내보내기가 동작합니다.</p>
+    </div>
+
+    <div class="set-section">자동 실행 진단 로그</div>
+    <div class="card">
+      <div class="data-row">
+        <div class="dr-main"><b>최근 루틴 실행 기록</b><small id="autoLogMeta">${autoLogSummary()}</small></div>
+        <button class="dr-btn" onclick="App.clearAutoLog()">비우기</button>
+      </div>
+      <div id="autoLogList" class="small-muted" style="margin-top:8px;white-space:pre-line;line-height:1.65">${autoLogHtml()}</div>
     </div>
     <div style="height:10px"></div>
   `;
@@ -1937,8 +1962,37 @@ function fallbackCopy(text){
 const HOOK_KEY = 'carLogApp.webhook';
 const QUEUE_KEY = 'carLogApp.pendingSync';
 const SYNC_KEY = 'carLogApp.lastSync';
-const APP_VERSION = '1.2.0';
+const AUTO_LOG_KEY = 'carLogApp.autoLog';
+const APP_VERSION = '1.3.5';
+const ACTION_URL_LAUNCH = (() => {
+  try { return /[?&](action|webhook)=/i.test(location.search || ''); } catch (e) { return false; }
+})();
 let syncing = false;
+
+function autoLogList(){
+  try { const a = JSON.parse(localStorage.getItem(AUTO_LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function addAutoLog(action, result, detail){
+  try {
+    const list = autoLogList();
+    list.unshift({ at: isoStamp(), action: String(action || ''), result: String(result || ''), detail: String(detail || '') });
+    localStorage.setItem(AUTO_LOG_KEY, JSON.stringify(list.slice(0, 20)));
+  } catch (e) {}
+}
+function clearAutoLog(){
+  try { localStorage.removeItem(AUTO_LOG_KEY); } catch (e) {}
+  renderSettings();
+  toast('진단 로그를 비웠습니다');
+}
+function autoLogSummary(){
+  const list = autoLogList();
+  return list.length ? `최근 ${list.length}건 · 마지막 ${esc(list[0].at.slice(5, 16))}` : '아직 기록 없음';
+}
+function autoLogHtml(){
+  const list = autoLogList();
+  if (!list.length) return '루틴(?action=start / ?action=stop)이 실행되면 시각·결과·GPS·시트 연동 상태가 여기에 남습니다.';
+  return list.slice(0, 12).map(x => `${esc(x.at.slice(5, 19))} [${esc(x.action)}] ${esc(x.result)}${x.detail ? ' · ' + esc(x.detail) : ''}`).join('\n');
+}
 
 function hookUrl(){
   try { return String(localStorage.getItem(HOOK_KEY) || ''); } catch (e) { return ''; }
@@ -2002,11 +2056,14 @@ function postHook(url, payload){
     let ctrl = null;
     try { if ('AbortController' in window) ctrl = new AbortController(); } catch (e) {}
     const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, 20000);
+    const body = JSON.stringify(payload);
+    const useKeepalive = body.length < 60000;
     fetch(url, {
       method: 'POST',
       redirect: 'follow',
+      keepalive: useKeepalive,
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
+      body: body,
       signal: ctrl ? ctrl.signal : undefined
     }).then(r => r.text()).then(txt => {
       clearTimeout(timer);
@@ -2140,9 +2197,11 @@ function renderAutoBanner(){
     const g = (a.geo && a.geo.status === 'ok') ? '위치 확인됨'
       : (a.geo && a.geo.status === 'denied') ? '위치 권한 없음 · 거리는 종료할 때 확인'
       : '위치 확인 중';
+    const closedMsg = AUTO.closedOld ? `<div class="ab-sub" style="color:var(--amber)"><b>이전 미종료 기록(${esc(AUTO.closedOld)})을 자동 마감</b>하고 새 주행을 시작했습니다.</div>` : '';
     html = `<div class="ab ab-ok">
       <button class="ab-x" onclick="App.dismissAutoBanner()" aria-label="닫기">✕</button>
       <div class="ab-big">✅ ${plate} 운행 시작 자동 저장됨</div>
+      ${closedMsg}
       <div class="ab-sub">${timeOf(a.start)} 출발 · 계기판 <b>${fmtInt(a.startOdo)} km</b> · ${esc(g)}</div>
       <div class="ab-sub">도착해서 <b>운행 종료</b> 화면이 열리면 자동으로 마무리됩니다. 지금 끝내려면 아래 버튼을 누르세요.</div>
       <div class="ab-actions"><button class="ab-btn" onclick="App.openStopSheet()">지금 운행 종료</button></div>
@@ -2206,24 +2265,58 @@ function purposeSelOf(t){
   return 'business';
 }
 
+function sameActive(a){
+  if (!S || !S.active || !a) return false;
+  if (a.sid && S.active.sid) return S.active.sid === a.sid;
+  return S.active.start === a.start;
+}
+function isStaleActive(a){
+  if (!a || !a.start) return false;
+  const now = Date.now();
+  const startDt = parseLocal(a.start);
+  const startMs = startDt ? startDt.getTime() : 0;
+  if (!startMs) return false;
+  const elapsedMin = (now - startMs) / 60000;
+  /* 5~20분 미만은 블루투스 순간 재연결 가능성 → 유지 */
+  if (elapsedMin < 20) return false;
+  const lastPtMs = (a.lastPoint && a.lastPoint.t) ? Number(a.lastPoint.t) : 0;
+  const lastGeoMs = (a.geo && a.geo.at) ? Number(a.geo.at) : 0;
+  const lastActMs = Math.max(startMs, lastPtMs, lastGeoMs);
+  const idleMin = (now - lastActMs) / 60000;
+  /* 마지막 위치/수신 이후 20분 이상 경과했거나, 전체 경과가 120분 이상이면 이전 종료 누락으로 판단 */
+  return idleMin >= 20 || elapsedMin >= 120;
+}
 function autoStart(){
   const car = S.ui.car;
   const v = S.vehicles[car] || { odo: 0, dept: '', driver: '' };
+  let closedOld = '';
   if (S.active) {
-    AUTO.mode = 'active'; AUTO.tripId = null;
-    switchView('dash');
-    renderAutoBanner();
-    startWatch();
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    return;
+    if (isStaleActive(S.active)) {
+      const prev = S.active;
+      const lastPtMs = (prev.lastPoint && prev.lastPoint.t) ? Number(prev.lastPoint.t) : 0;
+      const prevEndISO = (lastPtMs > 0 && lastPtMs < Date.now() - 5 * 60000) ? isoOf(new Date(lastPtMs)) : nowISO();
+      const closedTrip = finishAutoTrip(prev, prevEndISO, '[이전 미종료 자동마감]');
+      closedOld = `${timeOf(closedTrip.start)}→${timeOf(closedTrip.end)}`;
+      addAutoLog('start', '이전 미종료 자동마감', `${closedOld} · ${distOf(closedTrip)}km`);
+    } else {
+      AUTO.mode = 'active'; AUTO.tripId = null; AUTO.closedOld = '';
+      switchView('dash');
+      renderAutoBanner();
+      startWatch();
+      addAutoLog('start', '기존 주행 유지', `${timeOf(S.active.start)} 출발 · 중복 방지`);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
   }
+  const v2 = S.vehicles[car] || v;
   const a = {
+    sid: uid(),
     car: car,
     start: nowISO(),
-    startOdo: Math.round(v.odo || 0),
+    startOdo: Math.round(v2.odo || 0),
     gpsKm: 0, points: [], lastPoint: null, startPos: null,
     note: '', geo: { status: 'waiting' },
-    dept: v.dept || '', driver: v.driver || '',
+    dept: v2.dept || '', driver: v2.driver || '',
     auto: true
   };
   S.active = a;
@@ -2231,32 +2324,43 @@ function autoStart(){
   startWatch();
   requestWakeLock();
   S.ui.view = 'dash';
+  AUTO.mode = 'start'; AUTO.tripId = null; AUTO.closedOld = closedOld;
   render();
-  autoProbe(a);
-  AUTO.mode = 'start'; AUTO.tripId = null;
   renderAutoBanner();
+  autoProbe(a, 0);
+  addAutoLog('start', '시작 저장됨', `계기판 ${a.startOdo}km · 웹훅 ${hookUrl() ? '연결' : '꺼짐'}${closedOld ? ' · 이전마감 ' + closedOld : ''}`);
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
-/* 위치는 기다리지 않고 저장을 먼저 끝낸다(지하주차장·권한 없음 대비) */
-function autoProbe(a){
-  if (!navigator.geolocation) { a.geo = { status: 'unsupported' }; return; }
+/* 위치는 기다리지 않고 저장을 먼저 끝낸다(지하주차장·권한 없음 대비).
+   v1.3.5: 객체 참조 대신 sid/start로 비교해 타 탭 syncFromExternal 뒤에도 출발 좌표를 버리지 않는다.
+   타임아웃 10초·캐시 2분 허용, 실패 시 5초 뒤 1회 자동 재시도. */
+function autoProbe(a, attempt){
+  if (!navigator.geolocation) {
+    if (sameActive(a)) { S.active.geo = { status: 'unsupported' }; saveState(); }
+    return;
+  }
   try {
     navigator.geolocation.getCurrentPosition(p => {
-      if (!S.active || S.active !== a) return;
+      if (!sameActive(a)) return;
+      const cur = S.active;
       const pt = { lat: p.coords.latitude, lon: p.coords.longitude, t: p.timestamp, acc: p.coords.accuracy || 999 };
-      if (!a.startPos) a.startPos = pt;
-      if (!a.lastPoint) a.lastPoint = pt;
-      a.geo = { status: 'ok', accuracy: Math.round(pt.acc), at: Date.now() };
+      if (!cur.startPos) cur.startPos = pt;
+      if (!cur.lastPoint) cur.lastPoint = pt;
+      cur.geo = { status: 'ok', accuracy: Math.round(pt.acc), at: Date.now() };
       saveState();
       updateLive();
       if (AUTO.mode === 'start') renderAutoBanner();
     }, err => {
-      if (!S.active || S.active !== a) return;
-      a.geo = { status: err.code === 1 ? 'denied' : 'unavailable' };
+      if (!sameActive(a)) return;
+      const cur = S.active;
+      cur.geo = { status: err.code === 1 ? 'denied' : 'unavailable' };
       saveState();
       if (AUTO.mode === 'start') renderAutoBanner();
-    }, { enableHighAccuracy: true, timeout: 4000, maximumAge: 60000 });
+      if (err.code !== 1 && (attempt || 0) < 1) {
+        setTimeout(() => { if (sameActive(a) && !S.active.startPos) autoProbe(a, 1); }, 5000);
+      }
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 120000 });
   } catch (e) {}
 }
 
@@ -2273,23 +2377,25 @@ function endPointOf(a){
 
 function autoStop(){
   if (!S.active) {
-    AUTO.mode = 'none'; AUTO.tripId = null;
+    AUTO.mode = 'none'; AUTO.tripId = null; AUTO.closedOld = '';
     switchView('dash');
     renderAutoBanner();
+    addAutoLog('stop', '진행 중 주행 없음', `웹훅 ${hookUrl() ? '연결' : '꺼짐'}`);
     window.scrollTo({ top: 0, behavior: 'instant' });
     return;
   }
   const a = S.active;
   const trip = finishAutoTrip(a);
-  AUTO.mode = 'stop'; AUTO.tripId = trip.id;
+  AUTO.mode = 'stop'; AUTO.tripId = trip.id; AUTO.closedOld = '';
   S.ui.view = 'dash';
   render();
   renderAutoBanner();
+  addAutoLog('stop', '종료 저장됨', `${timeOf(trip.start)}→${timeOf(trip.end)} · ${distOf(trip)}km · ${trip.flag || 'ok'} · 웹훅 ${hookUrl() ? '연결' : '꺼짐'}`);
   window.scrollTo({ top: 0, behavior: 'instant' });
   refineStopDistance(trip, a);
 }
 
-function finishAutoTrip(a){
+function finishAutoTrip(a, overrideEnd, extraTag){
   const car = a.car || S.ui.car;
   if (!S.vehicles[car]) S.vehicles[car] = { plate: '', model: '', odo: 0, dept: '', driver: '' };
   const v = S.vehicles[car];
@@ -2303,12 +2409,15 @@ function finishAutoTrip(a){
   if (!(est >= 0.5)) { est = 0; flag = 'need'; }
   const startOdo = Math.round(a.startOdo || v.odo || 0);
   const endOdo = Math.round(startOdo + est);
+  const startIso = a.start || nowISO();
+  let endIso = overrideEnd || nowISO();
+  if (endIso < startIso) endIso = startIso;
   const trip = {
     id: uid(), car: car,
-    start: a.start || nowISO(), end: nowISO(),
+    start: startIso, end: endIso,
     timeUnknown: false,
     startOdo: startOdo, endOdo: endOdo,
-    purpose: 'business', note: String(a.note || ''), tag: '', flag: flag,
+    purpose: 'business', note: String(a.note || ''), tag: extraTag || '', flag: flag,
     dept: v.dept || '', driver: v.driver || '',
     gpsKm: Math.round(pathKm * 100) / 100,
     gpsEst: est,
@@ -2397,17 +2506,18 @@ function handleQuery(){
   const hook = (q.get('webhook') || '').trim();
   if (!action && !hook) return;
   S.ui.car = MAIN;
-  try { history.replaceState(null, '', baseUrl()); } catch (e) {}
 
   if (hook) {
     if (/^https:\/\//i.test(hook)) {
       setHookUrl(hook);
       AUTO.mode = 'link'; AUTO.tripId = null; AUTO.linkMsg = '연결 확인 중…';
+      addAutoLog('webhook', '저장됨', '연결 테스트 시작');
       saveState();
       render();
       renderAutoBanner();
       testHookUrl(hook).then(r => {
         AUTO.linkMsg = r.ok ? '연결 확인 완료 · 시트 응답 정상' : ('연결 확인 실패 · ' + (r.error || '주소를 확인해 주세요'));
+        addAutoLog('webhook', r.ok ? '연결 정상' : '연결 실패', r.error || '');
         renderAutoBanner();
         syncNow();
       });
@@ -2416,19 +2526,25 @@ function handleQuery(){
     }
   }
 
+  let debounced = false;
   if (action === 'start' || action === 'stop') {
     try {
       const prev = JSON.parse(localStorage.getItem('carlog.lastAction') || 'null');
       if (prev && prev.action === action && (Date.now() - prev.ts) < 5000) {
-        switchView('dash');
-        render();
-        return;
+        debounced = true;
+      } else {
+        localStorage.setItem('carlog.lastAction', JSON.stringify({ action: action, ts: Date.now() }));
       }
-      localStorage.setItem('carlog.lastAction', JSON.stringify({ action: action, ts: Date.now() }));
     } catch (e) {}
   }
 
-  if (action === 'start') {
+  if (debounced) {
+    addAutoLog(action, '5초 중복 차단', S.active ? '진행 중 유지' : '대기');
+    if (action === 'start' && S.active) { AUTO.mode = 'active'; AUTO.tripId = null; AUTO.closedOld = ''; }
+    switchView('dash');
+    render();
+    renderAutoBanner();
+  } else if (action === 'start') {
     autoStart();
   } else if (action === 'stop') {
     autoStop();
@@ -2439,6 +2555,7 @@ function handleQuery(){
     saveState();
     render();
   }
+  try { history.replaceState(null, '', baseUrl()); } catch (e) {}
 }
 
 /* ---------- boot ---------- */
@@ -2475,10 +2592,10 @@ if (S.active && S.active.car === S.ui.car) {
   requestWakeLock();
 }
 setInterval(() => { if (S.active) updateLive(); }, 1000);
-window.addEventListener('pagehide', () => { if (S) saveState(); });
+window.addEventListener('pagehide', () => { safeFlushState(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (S) saveState();
+    safeFlushState();
     return;
   }
   if (S && S.active && S.active.car === S.ui.car) {
@@ -2508,6 +2625,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
     const isBusy = () => {
       try {
+        if (ACTION_URL_LAUNCH) return true; /* 루틴/웹훅 URL로 열린 탭은 절대 자동 새로고침하지 않는다 */
         if (S && S.active) return true; /* 주행 기록 중 */
         if (typeof AUTO !== 'undefined' && AUTO && AUTO.mode) return true; /* 자동 시작·종료·연결 처리 중 */
       } catch (e) {}
@@ -2549,7 +2667,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     });
   })();
 }
-setTimeout(handleQuery, 60);
+handleQuery();
 
 /* 백업: 앱을 열 때·인터넷이 돌아올 때 대기분을 보낸다 */
 setTimeout(() => { syncNow(); }, 1500);
@@ -2571,7 +2689,7 @@ window.App = {
   backupJson, triggerRestore, onRestoreFile, resetAll,
   setVehicle, setCompany, setTheme,
   dismissAutoBanner, quickPurpose, applyQuickDistance,
-  openHookSheet, saveHookSheet, testHookSheet, clearHook, syncNow,
+  openHookSheet, saveHookSheet, testHookSheet, clearHook, syncNow, clearAutoLog,
   close: closeSheet
 };
 </script>

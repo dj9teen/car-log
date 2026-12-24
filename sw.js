@@ -1,7 +1,7 @@
 /* 운행기록부 전용 오프라인 캐시 (Service Worker)
    — 주차 위치 앱은 별도 저장소·별도 범위(https://dj9teen.github.io/parking/)의 독립 앱입니다.
    이 워커는 /car-log/ 범위만 다루며, 주차 앱의 캐시(parking-*)는 절대 건드리지 않습니다. */
-const VERSION = 'car-log-v1.3.4';
+const VERSION = 'car-log-v1.3.5';
 /* 예전에 이 저장소 안(/car-log/parking/)에 있던 주차 앱이 남긴 캐시만 한 번 정리합니다.
    새 주차 앱(별도 저장소 /parking/)의 캐시 parking-v1.* 은 지우지 않습니다. */
 const LEGACY_CACHES = ['parking-v1.0.0'];
@@ -85,9 +85,11 @@ async function putPage(cache, res){
   } catch (e) {}
 }
 
-/* 최신 화면을 받아 캐시를 갱신한다. 실패하면 거부. */
+/* 최신 화면을 받아 캐시를 갱신한다. 실패하면 거부.
+   ?webhook= 등 쿼리가 정적 서버 요청·로그로 흘러가지 않도록 항상 INDEX_URL을 요청한다. */
 async function fetchFreshPage(cache, req){
-  const res = req ? await fetch(req) : await fetch(INDEX_URL);
+  const target = (req && req.url && req.url.indexOf('?') !== -1) ? INDEX_URL : (req || INDEX_URL);
+  const res = await fetch(target);
   if (!res || !res.ok) throw new Error('bad status ' + (res && res.status));
   await putPage(cache, res);
   return res;
